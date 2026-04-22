@@ -1,7 +1,6 @@
 #include "bsp_gd32f303xx_module.h"
-#include "bsp_gd32f303xx_output.h"
-#include "gd32f30x_gpio.h"
-#include "gd32f30x_rcu.h"
+#include "gd32f50x_gpio.h"
+#include "gd32f50x_rcu.h"
 #include <string.h>
 
 /* EB16YT模块配置结构体 */

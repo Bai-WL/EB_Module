@@ -1,4 +1,4 @@
-# EB_Module - GD32F303 PLC扩展模块从站实现
+# EB_Module - GD32F502CCT6 PLC扩展模块从站实现
 
 ## 项目概述
 
@@ -345,7 +345,7 @@ switch (module_type) {
 
 如有问题或建议，请通过以下方式联系：
 - **GitHub Issues**: [项目Issues页面](https://github.com/Bai-WL/EB_Module/issues)
-- **Email**: [提供联系邮箱]
+- **Email**: [1653034437@qq.com]
 
 ## 版本历史
 

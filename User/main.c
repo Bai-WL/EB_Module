@@ -5,8 +5,8 @@
 #include "bsp_gd32f303xx_module.h"
 // #include "test_can_loopback.h"
 
-#include "gd32f30x_gpio.h"
-#include "gd32f30x_rcu.h"
+#include "gd32f50x_gpio.h"
+#include "gd32f50x_rcu.h"
 /* 模块选择配置 */
 //  #define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
 //  #define MODULE_TYPE MODULE_TYPE_EB16YT /* EB16YT模块 - 16输出 */ //

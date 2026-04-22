@@ -1,7 +1,7 @@
 #ifndef __BSP_GD32F303XX_CCBUS_H__
 #define __BSP_GD32F303XX_CCBUS_H__
 
-#include "gd32f30x.h"
+#include "gd32f50x.h"
 #include "bsp_types.h"
 #include "bsp_gd32f303xx_timer.h"
 

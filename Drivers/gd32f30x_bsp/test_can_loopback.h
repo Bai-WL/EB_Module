@@ -6,7 +6,7 @@
 #ifndef __TEST_CAN_LOOPBACK_H__
 #define __TEST_CAN_LOOPBACK_H__
 
-#include "gd32f30x.h"
+#include "gd32f50x.h"
 
 /* 测试函数声明 */
 void test_init(void);

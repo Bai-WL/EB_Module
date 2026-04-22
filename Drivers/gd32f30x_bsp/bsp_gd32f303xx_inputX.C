@@ -1,6 +1,6 @@
 #include "bsp_gd32f303xx_inputX.h"
-#include "gd32f30x_gpio.h"
-#include "gd32f30x_rcu.h"
+#include "gd32f50x_gpio.h"
+#include "gd32f50x_rcu.h"
 #include "bsp_gd32f303xx_timer.h"
 #include "bsp_gd32f303xx_module.h"
 
