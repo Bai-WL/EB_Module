@@ -4,6 +4,7 @@
 #include "bsp_gd32f303xx_inputX.h"
 #include "bsp_gd32f303xx_module.h"
 #include "bsp_gd32f303xx_ccbus.h"
+#include "gd32f30x_compat.h"
 
 #define LED_GROUP_PB_MASK (GPIO_PIN_0 | GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 | \
                            GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7)

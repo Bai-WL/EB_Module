@@ -6,7 +6,7 @@
 #include "gd32f50x_dma.h"
 #include "gd32f50x_timer.h"
 #include <string.h>
-
+#include "gd32f30x_compat.h"
 /* EB4A4D模块配置结构体 */
 typedef struct
 {
@@ -409,7 +409,7 @@ static void eb4a4d_adc_init(void)
 
     /* 使能ADC */
     adc_enable(ADC0);
-    adc_calibration_enable(ADC0);
+    //adc_calibration_enable(ADC0);
 
     /* 短暂延时等待校准完成 */
     for (volatile uint32_t i = 0; i < 10000; i++)

@@ -1261,8 +1261,8 @@ void rcu_pll_bandwidth_config(uint32_t pll0_bw, uint32_t pll1_bw)
 uint32_t rcu_clock_freq_get(rcu_clock_freq_enum clock)
 {
     uint32_t sws, ck_freq = 0U;
-    uint32_t cksys_freq, ahb_freq, apb1_freq, apb2_freq, pll0_freq;
-    uint32_t pll0sel, pll1sel, prediv0, pll0mf, prediv1, pll1mf, ck_src, idx, clk_exp;
+    uint32_t cksys_freq = 0U, ahb_freq, apb1_freq, apb2_freq, pll0_freq;
+    uint32_t pll0sel, pll1sel, prediv0, pll0mf, prediv1, pll1mf, ck_src = 0U, idx, clk_exp;
 
     /* exponent of AHB, APB1 and APB2 clock divider */
     uint8_t ahb_exp[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 7, 8, 9};

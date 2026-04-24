@@ -113,8 +113,8 @@
           <SimDllArguments></SimDllArguments>
           <SimDlgDll></SimDlgDll>
           <SimDlgDllArguments></SimDlgDllArguments>
-          <TargetDllName></TargetDllName>
-          <TargetDllArguments></TargetDllArguments>
+          <TargetDllName>SARMCM3.DLL</TargetDllName>
+          <TargetDllArguments>-pGD32F502CCT6</TargetDllArguments>
           <TargetDlgDll></TargetDlgDll>
           <TargetDlgDllArguments></TargetDlgDllArguments>
         </DllOption>
@@ -314,7 +314,7 @@
           </ArmAdsMisc>
           <Cads>
             <interw>1</interw>
-            <Optim>0</Optim>
+            <Optim>1</Optim>
             <oTime>0</oTime>
             <SplitLS>0</SplitLS>
             <OneElfS>1</OneElfS>

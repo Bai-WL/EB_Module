@@ -2,7 +2,7 @@
 #include "gd32f50x_gpio.h"
 #include "gd32f50x_rcu.h"
 #include <string.h>
-
+#include "gd32f30x_compat.h"
 /* EB16YT模块配置结构体 */
 typedef struct
 {

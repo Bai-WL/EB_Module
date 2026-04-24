@@ -2,7 +2,7 @@
 #include "gd32f50x_gpio.h"
 #include "gd32f50x_rcu.h"
 #include <string.h>
-
+#include "gd32f30x_compat.h"
 typedef struct
 {
     uint8_t stop_output_config; /* 停止时输出设置 */
