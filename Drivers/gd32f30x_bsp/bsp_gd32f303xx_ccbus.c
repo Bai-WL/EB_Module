@@ -439,14 +439,17 @@ void ccbus_reply_slave_info(void) {
 }
 
 void ccbus_reply_slave_state(void) {
-    uint8_t data[2] = {(uint8_t)slave_status.current_state,
-                       (uint8_t)slave_status.error_code};  // TODO错误码需要修改
+    uint8_t data[8] = {(uint8_t)slave_status.current_state,
+                       (uint8_t)slave_status.error_code,
+                       0xFF,
+                       0xFF,
+                       0xFF,
+                       0xFF,
+                       0xFF,
+                       0xFF};  // TODO错误码需要修改
 
     uint32_t cob_id = ccbus_build_cob_id(slave_config.node_id, CMD_REPLY_SLAVE_STATE);
-    if (cob_id == 0x000000C1) {
-        __NOP();
-    }
-    ccbus_send_can_message(cob_id, data, 2);
+    ccbus_send_can_message(cob_id, data, 8);
 }
 
 void ccbus_reply_app_param(uint8_t fid) {
@@ -456,6 +459,7 @@ void ccbus_reply_app_param(uint8_t fid) {
 }
 
 void ccbus_send_input_data(void) {
+    static input_data[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     const module_interface_t *module = module_get_interface();
 
     /* 只在Stop或Run状态下发送输入数据 */
@@ -464,13 +468,17 @@ void ccbus_send_input_data(void) {
         uint32_t cob_id = ccbus_build_cob_id(slave_config.node_id, CMD_SEND_INPUT_DATA);
 
         /* 使用模块接口获取输入数据长度 */
-        uint8_t input_data_len = 2; /* 默认值 */
+        uint8_t input_data_len = 0; /* 默认值 */
         if (module != NULL && module->get_input_data_length != NULL) {
             input_data_len = module->get_input_data_length();
-            if (input_data_len > 8) input_data_len = 8;
+            if (input_data_len) {
+                if (input_data_len > 8) input_data_len = 8;
+                for (i = 0; i < input_data_len; i++) {
+                    input_data[i] = io_input_data[i];
+                }
+                ccbus_send_can_message(cob_id, input_data, 8);
+            }
         }
-
-        ccbus_send_can_message(cob_id, io_input_data, input_data_len);
     }
 }
 
@@ -559,13 +567,15 @@ void refresh_input_data(void) {
     /* 使用模块接口读取输入数据 */
     if (module != NULL && module->read_inputs != NULL) {
         uint8_t *inputs = (uint8_t *)module->read_inputs();
-        uint8_t input_data_len = module->get_input_data_length();
+        if (module != NULL && module->get_input_data_length != NULL) {
+            uint8_t input_data_len = module->get_input_data_length();
 
-        if (input_data_len > 0) {
-            if (input_data_len > 8) input_data_len = 8;
-            for (uint8_t i = 0; i < input_data_len; i++) {
-                io_input_data[i] = *inputs;
-                inputs++;
+            if (input_data_len > 0) {
+                if (input_data_len > 8) input_data_len = 8;
+                for (uint8_t i = 0; i < input_data_len; i++) {
+                    io_input_data[i] = *inputs;
+                    inputs++;
+                }
             }
         }
     }
