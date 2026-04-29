@@ -424,18 +424,23 @@ void ccbus_handle_output_data(can_message_t *msg) {
 }
 
 void ccbus_reply_comm_param(uint8_t cmd, uint8_t status) {
-    uint8_t data[2] = {cmd, status};
+    uint8_t data[8] = {cmd, status, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     uint32_t cob_id = ccbus_build_cob_id(slave_config.node_id, CMD_REPLY_COMM_PARAM);
-    ccbus_send_can_message(cob_id, data, 2);
+    ccbus_send_can_message(cob_id, data, 8);
 }
 
 void ccbus_reply_slave_info(void) {
-    uint8_t data[5] = {0x00, /* 功能码 */
-                       slave_config.module_id_low, slave_config.module_id_high,
-                       slave_config.version_low, slave_config.version_high};
+    uint8_t data[8] = {0x00, /* 功能码 */
+                       slave_config.module_id_low,
+                       slave_config.module_id_high,
+                       slave_config.version_low,
+                       slave_config.version_high,
+                       0xFF,
+                       0xFF,
+                       0xFF};
 
     uint32_t cob_id = ccbus_build_cob_id(slave_config.node_id, CMD_REPLY_SLAVE_INFO);
-    ccbus_send_can_message(cob_id, data, 5);
+    ccbus_send_can_message(cob_id, data, 8);
 }
 
 void ccbus_reply_slave_state(void) {
@@ -453,13 +458,13 @@ void ccbus_reply_slave_state(void) {
 }
 
 void ccbus_reply_app_param(uint8_t fid) {
-    uint8_t data[1] = {fid};
+    uint8_t data[8] = {fid, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     uint32_t cob_id = ccbus_build_cob_id(slave_config.node_id, CMD_REPLY_APP_PARAM);
-    ccbus_send_can_message(cob_id, data, 1);
+    ccbus_send_can_message(cob_id, data, 8);
 }
 
 void ccbus_send_input_data(void) {
-    static input_data[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    static uint8_t input_data[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     const module_interface_t *module = module_get_interface();
 
     /* 只在Stop或Run状态下发送输入数据 */
@@ -473,7 +478,7 @@ void ccbus_send_input_data(void) {
             input_data_len = module->get_input_data_length();
             if (input_data_len) {
                 if (input_data_len > 8) input_data_len = 8;
-                for (i = 0; i < input_data_len; i++) {
+                for (int i = 0; i < input_data_len; i++) {
                     input_data[i] = io_input_data[i];
                 }
                 ccbus_send_can_message(cob_id, input_data, 8);

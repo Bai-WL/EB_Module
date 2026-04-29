@@ -1,17 +1,18 @@
 #include <stdio.h>
-#include "bsp_gd32f303xx_led.h"
-#include "bsp_gd32f303xx_init.h"
+
 #include "bsp_gd32f303xx_ccbus.h"
+#include "bsp_gd32f303xx_init.h"
+#include "bsp_gd32f303xx_led.h"
 #include "bsp_gd32f303xx_module.h"
- #include "test_can_loopback.h"
 #include "gd32f30x_compat.h"
 #include "gd32f50x_gpio.h"
 #include "gd32f50x_rcu.h"
+#include "test_can_loopback.h"
 /* 模块选择配置 */
-//  #define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
+#define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
 //  #define MODULE_TYPE MODULE_TYPE_EB16YT /* EB16YT模块 - 16输出 */ //
 //  #define MODULE_TYPE MODULE_TYPE_EB16YTP /* EB16YTP模块 - 16输出 */ //
-  #define MODULE_TYPE MODULE_TYPE_EB8X8YT      /* EB8X8YT模块 - 8输入8输出 */
+//  #define MODULE_TYPE MODULE_TYPE_EB8X8YT      /* EB8X8YT模块 - 8输入8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8X8YTP     /* EB8X8YP模块 - 8输入8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8YT        /* EB8YT模块 - 8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8YR        /* EB8YR模块 - 8输出 */
@@ -22,8 +23,7 @@
 #define MODULE_TYPE MODULE_TYPE_EB16X
 #endif
 
-int main(void)
-{
+int main(void) {
     /* 初始化扩展模块 */
     module_init(MODULE_TYPE);
 
@@ -33,12 +33,11 @@ int main(void)
     /* 初始化硬件 */
     bsp_init();
 
-//    test_init();
-    while (1)
-    {
+    //    test_init();
+    while (1) {
         ccbus_state_machine_handler();
 
-//        test_main_loop();
+        //        test_main_loop();
 
         bsp_led_refresh();
     }
