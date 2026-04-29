@@ -9,7 +9,7 @@
 #include "gd32f50x_rcu.h"
 #include "test_can_loopback.h"
 /* 模块选择配置 */
-#define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
+  #define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
 //  #define MODULE_TYPE MODULE_TYPE_EB16YT /* EB16YT模块 - 16输出 */ //
 //  #define MODULE_TYPE MODULE_TYPE_EB16YTP /* EB16YTP模块 - 16输出 */ //
 //  #define MODULE_TYPE MODULE_TYPE_EB8X8YT      /* EB8X8YT模块 - 8输入8输出 */
