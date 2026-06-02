@@ -1,5 +1,9 @@
 /.vs
 /.vscode
 /Output
+/agent_memory
+*.uvguix.*
+EventRecorderStub.scvd
+JLinkLog.txt
 
 

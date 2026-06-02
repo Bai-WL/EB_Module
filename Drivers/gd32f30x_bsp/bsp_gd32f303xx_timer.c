@@ -133,6 +133,7 @@ void TIMER2_IRQHandler(void)
         _tick++;
 
         ccbus_check_recieve_output_data();
+        module_read_inputs(); /*每一次程序周期则记录一次数据(包括X模块的X输入,或者AD模块的ADC采集输入数据)*/
 
         /* 置ON发送输入数据标志 */
         if (!(_tick % (slave_config.send_period)))

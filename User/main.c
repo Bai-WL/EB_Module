@@ -8,11 +8,12 @@
 #include "gd32f50x_gpio.h"
 #include "gd32f50x_rcu.h"
 #include "test_can_loopback.h"
+#include "bsp_gd32f303xx_systick.h"
 /* 模块选择配置 */
-  #define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
+//  #define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
 //  #define MODULE_TYPE MODULE_TYPE_EB16YT /* EB16YT模块 - 16输出 */ //
 //  #define MODULE_TYPE MODULE_TYPE_EB16YTP /* EB16YTP模块 - 16输出 */ //
-//  #define MODULE_TYPE MODULE_TYPE_EB8X8YT      /* EB8X8YT模块 - 8输入8输出 */
+  #define MODULE_TYPE MODULE_TYPE_EB8X8YT      /* EB8X8YT模块 - 8输入8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8X8YTP     /* EB8X8YP模块 - 8输入8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8YT        /* EB8YT模块 - 8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8YR        /* EB8YR模块 - 8输出 */
@@ -35,11 +36,19 @@ int main(void) {
 
     //    test_init();
     while (1) {
+        
+        static uint32_t last_time = 0;
+        static uint32_t whole_time = 0;
+        static uint32_t max_time = 0;
+        
+        last_time = bsp_get_systick();
         ccbus_state_machine_handler();
 
         //        test_main_loop();
 
         bsp_led_refresh();
+        whole_time = bsp_get_systick() - last_time;
+        max_time = (whole_time > max_time)? whole_time:max_time;
     }
 }
 

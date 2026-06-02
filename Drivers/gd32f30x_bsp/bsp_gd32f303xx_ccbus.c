@@ -155,7 +155,7 @@ void ccbus_state_machine_handler(void) {
     // static uint32_t last_tick = 0;
     const module_interface_t *module = module_get_interface();
 
-    module_read_inputs(); /*每一次程序周期则记录一次数据(包括X模块的X输入,或者AD模块的ADC采集输入数据)*/
+//    module_read_inputs(); /*每一次程序周期则记录一次数据(包括X模块的X输入,或者AD模块的ADC采集输入数据)*/
 
     module_fliter_input_handler(); /*滤波处理*/
 
