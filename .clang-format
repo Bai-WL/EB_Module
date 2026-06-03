@@ -18,3 +18,4 @@ SortIncludes: true
 IndentCaseLabels: false
 NamespaceIndentation: None
 UseTab: Never
+MaxEmptyLinesToKeep: 1

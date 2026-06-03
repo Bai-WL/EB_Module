@@ -55,8 +55,7 @@ void bsp_led_refresh(void) {
 
     switch (type) {
     case MODULE_TYPE_EB16X:
-        display_data =
-            (gpio_input_port_get(GPIOA) & 0x00FF) | (gpio_input_port_get(GPIOB) & 0xFF00);
+        display_data = bsp_read_Input();
         break;
     case MODULE_TYPE_EB16YT:
     case MODULE_TYPE_EB16YTP:
@@ -65,8 +64,7 @@ void bsp_led_refresh(void) {
         break;
     case MODULE_TYPE_EB8X8YT:
     case MODULE_TYPE_EB8X8YTP:
-        display_data =
-            (gpio_input_port_get(GPIOA) & 0x00FF) | (gpio_output_port_get(GPIOB) & 0xFF00);
+        display_data = (bsp_read_Input() & 0x00FF) | (gpio_output_port_get(GPIOB) & 0xFF00);
         break;
     case MODULE_TYPE_EB8YT:
     case MODULE_TYPE_EB8YR:

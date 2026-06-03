@@ -33,6 +33,8 @@ slave_status_t slave_status = {
 };
 
 #define MAX_QUEUE_SIZE 8
+#define APP_PARAM_PAYLOAD_PER_FRAME 6
+
 static can_message_t rx_msg[MAX_QUEUE_SIZE] = {0}; /*存储信息环形队列*/
 static uint8_t que_head = 0;
 static uint8_t que_tail = 0;
@@ -42,6 +44,26 @@ uint8_t io_output_data[8] = {0};
 
 volatile uint8_t can_rx_flag = 0; /*接收标志*/  // TODO: 接收是否全部放入中断中，或者轮询的方式
 volatile uint8_t slave_tx_flag = 0;             /*从站发送I/O数据标志*/
+
+static uint8_t ccbus_get_app_param_length(void) {
+    switch (module_get_current_type()) {
+    case MODULE_TYPE_EB16X:
+        return 1;
+    case MODULE_TYPE_EB16YT:
+    case MODULE_TYPE_EB16YTP:
+        return 4;
+    case MODULE_TYPE_EB8X8YT:
+    case MODULE_TYPE_EB8X8YTP:
+        return 3;
+    case MODULE_TYPE_EB8YT:
+    case MODULE_TYPE_EB8YR:
+        return 2;
+    case MODULE_TYPE_EB4A4D:
+        return 42;
+    default:
+        return 0;
+    }
+}
 
 static void ccbus_can_init(void);
 static void ccbus_gpio_init(void);
@@ -58,7 +80,7 @@ void ccbus_init(void) {
 
 /*初始化函数(仅复位时调用)*/
 void ccbus_slave_init(void) {
-    const module_interface_t *module = module_get_interface();
+    const module_interface_t* module = module_get_interface();
 
     slave_config.node_id = 15;
     slave_config.power_ctrl = POWER_OFF;
@@ -153,9 +175,10 @@ static void ccbus_can_init(void) {
 /* 状态机 */
 void ccbus_state_machine_handler(void) {
     // static uint32_t last_tick = 0;
-    const module_interface_t *module = module_get_interface();
+    const module_interface_t* module = module_get_interface();
 
-//    module_read_inputs(); /*每一次程序周期则记录一次数据(包括X模块的X输入,或者AD模块的ADC采集输入数据)*/
+    //    module_read_inputs();
+    //    /*每一次程序周期则记录一次数据(包括X模块的X输入,或者AD模块的ADC采集输入数据)*/
 
     module_fliter_input_handler(); /*滤波处理*/
 
@@ -227,7 +250,7 @@ void ccbus_can_receive_handler(void) {
     }
 }
 
-void ccbus_process_can_message(can_message_t *msg) {
+void ccbus_process_can_message(can_message_t* msg) {
     //    uint8_t node_id = ccbus_get_node_id_from_cob(msg->cob_id);
     can_command_t cmd = (can_command_t)((msg->cob_id) >> 4 & 0x0F);
 
@@ -280,7 +303,7 @@ void ccbus_process_can_message(can_message_t *msg) {
     }
 }
 
-void ccbus_handle_comm_param(can_message_t *msg) {
+void ccbus_handle_comm_param(can_message_t* msg) {
     uint8_t func_code = msg->data[0];
     uint8_t param = msg->data[1];
     uint8_t status = 0x00; /* 成功 */
@@ -330,13 +353,13 @@ void ccbus_handle_comm_param(can_message_t *msg) {
     ccbus_reply_comm_param(func_code, status);
 }
 
-void ccbus_handle_slave_info(can_message_t *msg) {
+void ccbus_handle_slave_info(can_message_t* msg) {
     if (msg->data[0] == 0x00) {
         ccbus_reply_slave_info();
     }
 }
 
-void ccbus_handle_slave_state(can_message_t *msg) {
+void ccbus_handle_slave_state(can_message_t* msg) {
     uint8_t state_cmd = msg->data[0];
 
     switch (slave_status.current_state) {
@@ -391,19 +414,32 @@ void ccbus_handle_slave_state(can_message_t *msg) {
     ccbus_reply_slave_state();
 }
 
-void ccbus_handle_app_param(can_message_t *msg) {
-    const module_interface_t *module = module_get_interface();
+void ccbus_handle_app_param(can_message_t* msg) {
+    const module_interface_t* module = module_get_interface();
     uint8_t fid = msg->data[0]; /* 帧序号*/
+    uint8_t app_param_len = ccbus_get_app_param_length();
 
-    if (fid * 6 < sizeof(slave_config.app_params)) {
-        uint8_t start_idx = fid * 6;
+    if (app_param_len == 0 || app_param_len > sizeof(slave_config.app_params)) {
+        ccbus_reply_app_param(fid);
+        return;
+    }
+
+    if (fid == 0) {
+        memset(slave_config.app_params, 0, sizeof(slave_config.app_params));
+    }
+
+    if (fid * APP_PARAM_PAYLOAD_PER_FRAME < app_param_len) {
+        uint8_t start_idx = fid * APP_PARAM_PAYLOAD_PER_FRAME;
+        uint8_t remaining_len = app_param_len - start_idx;
         uint8_t copy_len = (msg->dlc > 1) ? (msg->dlc - 1) : 0;
-        if (copy_len > 6) copy_len = 6;
+
+        if (copy_len > APP_PARAM_PAYLOAD_PER_FRAME) copy_len = APP_PARAM_PAYLOAD_PER_FRAME;
+        if (copy_len > remaining_len) copy_len = remaining_len;
 
         memcpy(&slave_config.app_params[start_idx], &msg->data[1], copy_len);
 
-        /* 如果是最后一帧，标志参数接收完成 */
-        if (copy_len < 6) {
+        /* 按当前模块实际应用参数长度判断接收完成，兼容最后一帧被0x00补齐到8字节。 */
+        if (start_idx + copy_len >= app_param_len) {
             slave_config.param_received = 1;
 
             /* 使用模块接口处理应用参数 */
@@ -418,7 +454,7 @@ void ccbus_handle_app_param(can_message_t *msg) {
     ccbus_reply_app_param(fid);
 }
 
-void ccbus_handle_output_data(can_message_t *msg) {
+void ccbus_handle_output_data(can_message_t* msg) {
     memcpy(io_output_data, msg->data, msg->dlc);
     slave_status.output_flag = 1;
 }
@@ -465,7 +501,7 @@ void ccbus_reply_app_param(uint8_t fid) {
 
 void ccbus_send_input_data(void) {
     static uint8_t input_data[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    const module_interface_t *module = module_get_interface();
+    const module_interface_t* module = module_get_interface();
 
     /* 只在Stop或Run状态下发送输入数据 */
     if (slave_status.current_state == SLAVE_STATE_STOP ||
@@ -487,7 +523,7 @@ void ccbus_send_input_data(void) {
     }
 }
 
-void ccbus_send_can_message(uint32_t cob_id, uint8_t *data, uint8_t dlc) {
+void ccbus_send_can_message(uint32_t cob_id, uint8_t* data, uint8_t dlc) {
     can_trasnmit_message_struct tx_message;
 
     /* 配置发送消息 */
@@ -567,11 +603,11 @@ void ccbus_runLed_ctrl(void) {
 }
 
 void refresh_input_data(void) {
-    const module_interface_t *module = module_get_interface();
+    const module_interface_t* module = module_get_interface();
 
     /* 使用模块接口读取输入数据 */
     if (module != NULL && module->read_inputs != NULL) {
-        uint8_t *inputs = (uint8_t *)module->read_inputs();
+        uint8_t* inputs = (uint8_t*)module->read_inputs();
         if (module != NULL && module->get_input_data_length != NULL) {
             uint8_t input_data_len = module->get_input_data_length();
 
