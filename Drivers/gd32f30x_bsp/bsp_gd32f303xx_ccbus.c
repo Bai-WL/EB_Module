@@ -59,7 +59,7 @@ static uint8_t ccbus_get_app_param_length(void) {
     case MODULE_TYPE_EB8YR:
         return 2;
     case MODULE_TYPE_EB4A4D:
-        return 42;
+        return 43;
     default:
         return 0;
     }
@@ -103,6 +103,9 @@ void ccbus_slave_init(void) {
 
     memset(io_input_data, 0, sizeof(io_input_data));
     memset(io_output_data, 0, sizeof(io_output_data));
+    if (module_get_current_type() == MODULE_TYPE_EB4A4D) {
+        eb4a4d_handle_safe_state();
+    }
 
     TIMEOUTTIM_DISABLE();
 }
@@ -113,6 +116,11 @@ void ccbus_slave_state_to_init(void) {
     slave_status.output_flag = 0;
     slave_status.comm_timeout = 0;
     slave_status.output_timeout = 0;
+
+    memset(io_output_data, 0, sizeof(io_output_data));
+    if (module_get_current_type() == MODULE_TYPE_EB4A4D) {
+        eb4a4d_handle_safe_state();
+    }
 
     TIMEOUTTIM_DISABLE();
 }
@@ -607,15 +615,25 @@ void refresh_input_data(void) {
 
     /* 使用模块接口读取输入数据 */
     if (module != NULL && module->read_inputs != NULL) {
-        uint8_t* inputs = (uint8_t*)module->read_inputs();
+        uint16_t* input_words = module->read_inputs();
         if (module != NULL && module->get_input_data_length != NULL) {
             uint8_t input_data_len = module->get_input_data_length();
 
             if (input_data_len > 0) {
                 if (input_data_len > 8) input_data_len = 8;
-                for (uint8_t i = 0; i < input_data_len; i++) {
-                    io_input_data[i] = *inputs;
-                    inputs++;
+                if (module_get_current_type() == MODULE_TYPE_EB4A4D) {
+                    uint8_t word_count = input_data_len / 2;
+                    if (word_count > 4) word_count = 4;
+                    for (uint8_t i = 0; i < word_count; i++) {
+                        io_input_data[i * 2] = (uint8_t)(input_words[i] >> 8);
+                        io_input_data[i * 2 + 1] = (uint8_t)(input_words[i] & 0xFF);
+                    }
+                } else {
+                    uint8_t* inputs = (uint8_t*)input_words;
+                    for (uint8_t i = 0; i < input_data_len; i++) {
+                        io_input_data[i] = *inputs;
+                        inputs++;
+                    }
                 }
             }
         }

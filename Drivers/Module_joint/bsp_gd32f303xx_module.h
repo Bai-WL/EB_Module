@@ -2,12 +2,12 @@
 #define __BSP_GD32F303XX_MODULE_H__
 
 #include <stdint.h>
+
 #include "bsp_gd32f303xx_ccbus.h"
 #include "bsp_gd32f303xx_timer.h"
 
 /* 模块类型定义 */
-typedef enum
-{
+typedef enum {
     MODULE_TYPE_EB16X = 0x1002,    /* EB16X 模块 */
     MODULE_TYPE_EB16YT = 0x1020,   /* EB16YT 模块 */
     MODULE_TYPE_EB16YTP = 0x1120,  /* EB16YTP 模块 */
@@ -21,8 +21,7 @@ typedef enum
 } module_type_t;
 
 /* 模块操作接口结构体 */
-typedef struct
-{
+typedef struct {
     /* 模块基本信息 */
     uint8_t module_id_low;  /* Module-ID 低字节 */
     uint8_t module_id_high; /* Module-ID 高字节 */
@@ -104,6 +103,7 @@ void bsp_ad_input_filter_update(void);
 uint16_t *eb4a4d_read_inputs(void);
 void eb4a4d_write_outputs(uint8_t *outputs);
 void eb4a4d_handle_stop_state(void);
+void eb4a4d_handle_safe_state(void);
 uint8_t eb4a4d_get_input_data_length(void);
 uint8_t eb4a4d_get_output_data_length(void);
 const module_interface_t *eb4a4d_get_interface(void);
@@ -113,7 +113,8 @@ uint8_t eb4a4d_get_enable_state(void);
 /* EB4A4D开路检查功能 */
 void eb4a4d_check_open_circuit(void);
 uint8_t eb4a4d_get_open_circuit_status(void);
-uint16_t *eb4a4d_get_open_circuit_values(void);
+uint16_t *eb4a4d_get_open_circuit_raw_values(void);
+uint16_t *eb4a4d_get_open_circuit_filtered_values(void);
 void eb4a4d_update_open_circuit_data(void);
 void eb4a4d_update_open_circuit_updata(void);
 

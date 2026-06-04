@@ -20,6 +20,8 @@ void bsp_led_data_low_show(void);
 void bsp_led_data_high_show(void);
 
 void bsp_led_init(void) {
+    module_type_t type = module_get_current_type();
+
     led_data_low = 0;
     led_data_high = 0;
     refresh_state = 0;
@@ -32,12 +34,20 @@ void bsp_led_init(void) {
     rcu_periph_clock_enable(RCU_GPIOB);
     rcu_periph_clock_enable(RCU_GPIOC);
 
-    gpio_init(GPIOA, GPIO_MODE_OUT_PP, GPIO_OSPEED_2MHZ, OUTPUT_GROUP_A);
+    if (type == MODULE_TYPE_EB4A4D) {
+        gpio_init(GPIOA, GPIO_MODE_OUT_PP, GPIO_OSPEED_2MHZ, GPIO_PIN_8 | GPIO_PIN_10);
+    } else {
+        gpio_init(GPIOA, GPIO_MODE_OUT_PP, GPIO_OSPEED_2MHZ, OUTPUT_GROUP_A);
+    }
     gpio_init(GPIOB, GPIO_MODE_OUT_PP, GPIO_OSPEED_2MHZ, OUTPUT_GROUP_B);
 
     gpio_init(GPIOC, GPIO_MODE_OUT_PP, GPIO_OSPEED_10MHZ, GPIO_PIN_13);
 
-    bsp_output_reset(OUTPUT_ALL);
+    if (type == MODULE_TYPE_EB4A4D) {
+        bsp_output_reset(GPIO_PIN_8 | GPIO_PIN_10 | OUTPUT_GROUP_B);
+    } else {
+        bsp_output_reset(OUTPUT_ALL);
+    }
 }
 
 void bsp_led_refresh(void) {
