@@ -125,6 +125,7 @@ static void eb4a4d_force_dac_channel_zero(uint8_t channel);
 static void eb4a4d_write_dac_channel(uint8_t channel, uint16_t value);
 static void eb4a4d_update_hardware_config(void);
 static uint16_t eb4a4d_scale_count_by_vdda(uint16_t count_at_3300mv);
+static uint16_t eb4a4d_scale_pwm_by_vdda(uint16_t pwm_at_3300mv);
 static uint16_t eb4a4d_mv_to_adc_count(uint16_t mv);
 static void eb4a4d_update_vdda_data(void);
 static eb4a4d_range_t eb4a4d_get_ad_range(uint8_t mode);
@@ -132,7 +133,7 @@ static eb4a4d_range_t eb4a4d_get_da_range(uint8_t mode);
 static uint16_t eb4a4d_map_adc_to_process_value(uint16_t adc_value, uint8_t mode,
                                                 uint16_t upper_limit);
 static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode, uint16_t upper_limit);
-static uint16_t eb4a4d_parse_u16_be(const uint8_t *data);
+static uint16_t eb4a4d_parse_u16_le(const uint8_t *data);
 static uint16_t eb4a4d_filter_push(ad_filter_t *filter, uint16_t raw_value);
 static void eb4a4d_set_dac_mode_pin(uint8_t channel, FlagStatus voltage_mode);
 static void eb4a4d_set_dac_pwm(uint8_t channel, uint16_t pwm_value);
@@ -217,7 +218,7 @@ void eb4a4d_process_app_params(uint8_t *params) {
     }
 
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
-        uint16_t limit = eb4a4d_parse_u16_be(&params[EB4A4D_PARAM_AD_UPPER_LIMIT + i * 2]);
+        uint16_t limit = eb4a4d_parse_u16_le(&params[EB4A4D_PARAM_AD_UPPER_LIMIT + i * 2]);
         if (limit >= EB4A4D_LIMIT_MIN && limit <= EB4A4D_LIMIT_MAX) {
             eb4a4d_config.ad_upper_limit[i] = limit;
         }
@@ -242,7 +243,7 @@ void eb4a4d_process_app_params(uint8_t *params) {
     }
 
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
-        uint16_t limit = eb4a4d_parse_u16_be(&params[EB4A4D_PARAM_DA_UPPER_LIMIT + i * 2]);
+        uint16_t limit = eb4a4d_parse_u16_le(&params[EB4A4D_PARAM_DA_UPPER_LIMIT + i * 2]);
         if (limit >= EB4A4D_LIMIT_MIN && limit <= EB4A4D_LIMIT_MAX) {
             eb4a4d_config.da_upper_limit[i] = limit;
         }
@@ -253,7 +254,7 @@ void eb4a4d_process_app_params(uint8_t *params) {
     eb4a4d_config.da_stop_config = params[EB4A4D_PARAM_DA_STOP_CONFIG] & 0x0F;
 
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
-        uint16_t value = eb4a4d_parse_u16_be(&params[EB4A4D_PARAM_DA_STOP_VALUE + i * 2]);
+        uint16_t value = eb4a4d_parse_u16_le(&params[EB4A4D_PARAM_DA_STOP_VALUE + i * 2]);
         if (value <= eb4a4d_config.da_upper_limit[i]) {
             eb4a4d_config.da_stop_value[i] = value;
         }
@@ -271,7 +272,7 @@ void eb4a4d_write_outputs(uint8_t *outputs) {
     if (outputs == NULL) return;
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
         if (eb4a4d_config.da_enable & (1 << i)) {
-            uint16_t value = eb4a4d_parse_u16_be(&outputs[i * 2]);
+            uint16_t value = eb4a4d_parse_u16_le(&outputs[i * 2]);
             if (value > eb4a4d_config.da_upper_limit[i]) {
                 value = eb4a4d_config.da_upper_limit[i];
             }
@@ -326,7 +327,7 @@ const module_interface_t *eb4a4d_get_interface(void) {
     return &eb4a4d_interface;
 }
 
-static uint16_t eb4a4d_parse_u16_be(const uint8_t *data) {
+static uint16_t eb4a4d_parse_u16_le(const uint8_t *data) {
     return ((uint16_t)data[1] << 8) | data[0];
 }
 
@@ -344,14 +345,13 @@ static void eb4a4d_adc_reconfig_channels(void) {
     for (uint8_t i = 0; i < EB4A4D_ADC_DMA_CHANNELS_MAX; i++) {
         adc_regular_channel_config(ADC0, i, adc_channels[i], ADC_SAMPLETIME_239POINT5);
     }
-
-    dma_transfer_number_config(DMA0, DMA_CH0, EB4A4D_ADC_DMA_CHANNELS_MAX);
 }
 
 static void eb4a4d_adc_dma_init(void) {
     dma_parameter_struct dma_init_struct;
 
     rcu_periph_clock_enable(RCU_DMA0);
+    rcu_periph_clock_enable(RCU_DMAMUX);
 
     /* 初始化DMA通道0（ADC0使用DMA0通道0） */
     dma_deinit(DMA0, DMA_CH0);
@@ -376,15 +376,9 @@ static void eb4a4d_adc_dma_init(void) {
 
     /* 使能DMA通道 */
     dma_channel_enable(DMA0, DMA_CH0);
-
-    /* 配置ADC使用DMA传输 */
-    adc_dma_mode_enable(ADC0);
 }
 
 static void eb4a4d_adc_init(void) {
-    /* 初始化DMA */
-    eb4a4d_adc_dma_init();
-
     /* 初始化ADC */
     adc_deinit(ADC0);
     adc_mode_config(ADC_MODE_FREE);                                 /* 独立模式 */
@@ -397,8 +391,11 @@ static void eb4a4d_adc_init(void) {
     /* 默认所有通道都使能 */
     eb4a4d_adc_reconfig_channels();
 
-    adc_external_trigger_config(ADC0, ADC_REGULAR_CHANNEL, ENABLE);
-    adc_external_trigger_source_config(ADC0, ADC_REGULAR_CHANNEL, ADC0_1_2_EXTTRIG_REGULAR_NONE);
+    adc_external_trigger_config(ADC0, ADC_REGULAR_CHANNEL, EXTERNAL_TRIGGER_DISABLE);
+
+    /* 初始化DMA */
+    eb4a4d_adc_dma_init();
+
     adc_dma_mode_enable(ADC0);
 
     /* 使能ADC */
@@ -517,6 +514,21 @@ static uint16_t eb4a4d_scale_count_by_vdda(uint16_t count_at_3300mv) {
     return (uint16_t)scaled_count;
 }
 
+static uint16_t eb4a4d_scale_pwm_by_vdda(uint16_t pwm_at_3300mv) {
+    uint32_t scaled_pwm;
+
+    if (vdda_mv == 0) {
+        return pwm_at_3300mv;
+    }
+
+    scaled_pwm = ((uint32_t)pwm_at_3300mv * EB4A4D_ADC_VREF_MV) / vdda_mv;
+    if (scaled_pwm > EB4A4D_PWM_MAX_COUNT) {
+        scaled_pwm = EB4A4D_PWM_MAX_COUNT;
+    }
+
+    return (uint16_t)scaled_pwm;
+}
+
 static uint16_t eb4a4d_mv_to_adc_count(uint16_t mv) {
     uint32_t adc_count;
 
@@ -587,21 +599,21 @@ static eb4a4d_range_t eb4a4d_get_da_range(uint8_t mode) {
 
     switch (mode) {
     case 0: /* 0~10V */
-        range.up = eb4a4d_scale_count_by_vdda(EB4A4D_DA_VOLT_10V_PWM);
+        range.up = eb4a4d_scale_pwm_by_vdda(EB4A4D_DA_VOLT_10V_PWM);
         break;
     case 1: /* 0~5V */
-        range.up = eb4a4d_scale_count_by_vdda(EB4A4D_DA_VOLT_5V_PWM);
+        range.up = eb4a4d_scale_pwm_by_vdda(EB4A4D_DA_VOLT_5V_PWM);
         break;
     case 2: /* 1~5V */
-        range.down = eb4a4d_scale_count_by_vdda(EB4A4D_DA_VOLT_1V_PWM);
-        range.up = eb4a4d_scale_count_by_vdda(EB4A4D_DA_VOLT_5V_PWM);
+        range.down = eb4a4d_scale_pwm_by_vdda(EB4A4D_DA_VOLT_1V_PWM);
+        range.up = eb4a4d_scale_pwm_by_vdda(EB4A4D_DA_VOLT_5V_PWM);
         break;
     case 3: /* 0~20mA */
-        range.up = eb4a4d_scale_count_by_vdda(EB4A4D_DA_CURR_20MA_PWM);
+        range.up = eb4a4d_scale_pwm_by_vdda(EB4A4D_DA_CURR_20MA_PWM);
         break;
     case 4: /* 4~20mA */
-        range.down = eb4a4d_scale_count_by_vdda(EB4A4D_DA_CURR_4MA_PWM);
-        range.up = eb4a4d_scale_count_by_vdda(EB4A4D_DA_CURR_20MA_PWM);
+        range.down = eb4a4d_scale_pwm_by_vdda(EB4A4D_DA_CURR_4MA_PWM);
+        range.up = eb4a4d_scale_pwm_by_vdda(EB4A4D_DA_CURR_20MA_PWM);
         break;
     default:
         break;

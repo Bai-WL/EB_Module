@@ -625,8 +625,8 @@ void refresh_input_data(void) {
                     uint8_t word_count = input_data_len / 2;
                     if (word_count > 4) word_count = 4;
                     for (uint8_t i = 0; i < word_count; i++) {
-                        io_input_data[i * 2] = (uint8_t)(input_words[i] >> 8);
-                        io_input_data[i * 2 + 1] = (uint8_t)(input_words[i] & 0xFF);
+                        io_input_data[i * 2] = (uint8_t)(input_words[i] & 0xFF);
+                        io_input_data[i * 2 + 1] = (uint8_t)(input_words[i] >> 8);
                     }
                 } else {
                     uint8_t* inputs = (uint8_t*)input_words;
