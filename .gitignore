@@ -2,6 +2,7 @@
 /.vscode
 /Output
 /agent_memory
+/.reasonix
 *.uvguix.*
 EventRecorderStub.scvd
 JLinkLog.txt
