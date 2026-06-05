@@ -14,6 +14,9 @@ static eb8yt_config_t eb8yt_config = {
     .stop_output_value = 0   /* 默认: OFF */
 };
 
+static uint8_t eb8yt_output_cache = 0;
+static uint8_t eb8yt_output_cache_valid = 0;
+
 void eb8yt_unused_pins_init(void);
 
 static module_interface_t eb8yt_interface = {
@@ -61,11 +64,13 @@ void eb8yt_module_init(void) {
                   GPIO_PIN_6 | GPIO_PIN_7);
 
     gpio_port_write(GPIOA, 0x00);
+    eb8yt_output_cache = 0;
+    eb8yt_output_cache_valid = 1;
 
     eb8yt_unused_pins_init();
 }
 
-void eb8yt_process_app_params(uint8_t *params) {
+void eb8yt_process_app_params(uint8_t* params) {
     if (params == NULL) return;
     if (params[0] <= 0xFF) {
         eb8yt_config.stop_output_config = params[0];
@@ -86,15 +91,17 @@ void eb8yt_process_app_params(uint8_t *params) {
 //     return NULL;
 // }
 
-uint16_t *eb8yt_read_inputs(void) {
+uint16_t* eb8yt_read_inputs(void) {
     return NULL;
 }
 
-void eb8yt_write_outputs(uint8_t *outputs) {
+void eb8yt_write_outputs(uint8_t* outputs) {
     if (outputs == NULL) return;
 
-    if (outputs[0] <= 0xFF) {
+    if (!eb8yt_output_cache_valid || outputs[0] != eb8yt_output_cache) {
         gpio_port_write(GPIOA, outputs[0] | (gpio_output_port_get(GPIOA) & 0XFF00));
+        eb8yt_output_cache = outputs[0];
+        eb8yt_output_cache_valid = 1;
     }
 }
 
@@ -106,17 +113,21 @@ uint8_t eb8yt_get_output_data_length(void) {
     return 1;
 }
 
-const module_interface_t *eb8yt_get_interface(void) {
+const module_interface_t* eb8yt_get_interface(void) {
     return &eb8yt_interface;
 }
-const module_interface_t *eb8yr_get_interface(void) {
+const module_interface_t* eb8yr_get_interface(void) {
     return &eb8yr_interface;
 }
 void eb8yt_handle_stop_state(void) {
     if ((eb8yt_config.stop_output_config & 0x01) == 0) {
         /* 按设定值 */
-        gpio_port_write(GPIOA,
-                        eb8yt_config.stop_output_value | (gpio_output_port_get(GPIOA) & 0XFF00));
+        if (!eb8yt_output_cache_valid || eb8yt_config.stop_output_value != eb8yt_output_cache) {
+            gpio_port_write(
+                GPIOA, eb8yt_config.stop_output_value | (gpio_output_port_get(GPIOA) & 0XFF00));
+            eb8yt_output_cache = eb8yt_config.stop_output_value;
+            eb8yt_output_cache_valid = 1;
+        }
     }
 }
 

@@ -117,12 +117,16 @@ static ad_filter_t ad_filters[EB4A4D_CHANNEL_COUNT] = {0}; /* 4个AD通道的滤
 
 /* 输出数据缓冲区 */
 static uint16_t da_values[EB4A4D_CHANNEL_COUNT] = {0};
+static uint16_t da_output_cache[EB4A4D_CHANNEL_COUNT] = {0};
+static uint16_t da_output_vdda_cache[EB4A4D_CHANNEL_COUNT] = {0};
+static uint8_t da_output_cache_valid[EB4A4D_CHANNEL_COUNT] = {0};
 
 static void eb4a4d_adc_init(void);
 static void eb4a4d_dac_init(void);
 static uint16_t eb4a4d_read_adc_channel(uint8_t channel);
 static void eb4a4d_force_dac_channel_zero(uint8_t channel);
 static void eb4a4d_write_dac_channel(uint8_t channel, uint16_t value);
+static void eb4a4d_invalidate_output_cache(void);
 static void eb4a4d_update_hardware_config(void);
 static uint16_t eb4a4d_scale_count_by_vdda(uint16_t count_at_3300mv);
 static uint16_t eb4a4d_scale_pwm_by_vdda(uint16_t pwm_at_3300mv);
@@ -133,8 +137,8 @@ static eb4a4d_range_t eb4a4d_get_da_range(uint8_t mode);
 static uint16_t eb4a4d_map_adc_to_process_value(uint16_t adc_value, uint8_t mode,
                                                 uint16_t upper_limit);
 static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode, uint16_t upper_limit);
-static uint16_t eb4a4d_parse_u16_le(const uint8_t *data);
-static uint16_t eb4a4d_filter_push(ad_filter_t *filter, uint16_t raw_value);
+static uint16_t eb4a4d_parse_u16_le(const uint8_t* data);
+static uint16_t eb4a4d_filter_push(ad_filter_t* filter, uint16_t raw_value);
 static void eb4a4d_set_dac_mode_pin(uint8_t channel, FlagStatus voltage_mode);
 static void eb4a4d_set_dac_pwm(uint8_t channel, uint16_t pwm_value);
 static FlagStatus eb4a4d_ad_mode_is_current(uint8_t mode);
@@ -203,7 +207,7 @@ void eb4a4d_module_init(void) {
     eb4a4d_unused_pins_init();
 }
 
-void eb4a4d_process_app_params(uint8_t *params) {
+void eb4a4d_process_app_params(uint8_t* params) {
     if (params == NULL) return;
 
     /* EB4A4D有43个应用参数(byte0~byte42) */
@@ -260,27 +264,34 @@ void eb4a4d_process_app_params(uint8_t *params) {
         }
     }
     eb4a4d_update_hardware_config();
+    eb4a4d_invalidate_output_cache();
 }
 
 /* 读取4个AD通道 */
-uint16_t *eb4a4d_read_inputs(void) {
+uint16_t* eb4a4d_read_inputs(void) {
     return ad_filtered_values;
 }
 
 /* 写入4个DA通道*/
-void eb4a4d_write_outputs(uint8_t *outputs) {
+void eb4a4d_write_outputs(uint8_t* outputs) {
     if (outputs == NULL) return;
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
+        uint16_t value = 0;
+
         if (eb4a4d_config.da_enable & (1 << i)) {
-            uint16_t value = eb4a4d_parse_u16_le(&outputs[i * 2]);
+            value = eb4a4d_parse_u16_le(&outputs[i * 2]);
             if (value > eb4a4d_config.da_upper_limit[i]) {
                 value = eb4a4d_config.da_upper_limit[i];
             }
+        }
+
+        if (!da_output_cache_valid[i] || value != da_output_cache[i] ||
+            vdda_mv != da_output_vdda_cache[i]) {
             da_values[i] = value;
-            eb4a4d_write_dac_channel(i, da_values[i]);
-        } else {
-            da_values[i] = 0;
-            eb4a4d_write_dac_channel(i, 0);
+            eb4a4d_write_dac_channel(i, value);
+            da_output_cache[i] = value;
+            da_output_vdda_cache[i] = vdda_mv;
+            da_output_cache_valid[i] = 1;
         }
     }
 }
@@ -301,8 +312,14 @@ void eb4a4d_handle_stop_state(void) {
                 stop_value = eb4a4d_config.da_upper_limit[i];
             }
 
-            da_values[i] = stop_value;
-            eb4a4d_write_dac_channel(i, stop_value);
+            if (!da_output_cache_valid[i] || stop_value != da_output_cache[i] ||
+                vdda_mv != da_output_vdda_cache[i]) {
+                da_values[i] = stop_value;
+                eb4a4d_write_dac_channel(i, stop_value);
+                da_output_cache[i] = stop_value;
+                da_output_vdda_cache[i] = vdda_mv;
+                da_output_cache_valid[i] = 1;
+            }
         }
     }
 }
@@ -312,6 +329,9 @@ void eb4a4d_handle_safe_state(void) {
         da_values[i] = 0;
         eb4a4d_force_dac_channel_zero(i);
         eb4a4d_set_dac_mode_pin(i, SET);
+        da_output_cache[i] = 0;
+        da_output_vdda_cache[i] = vdda_mv;
+        da_output_cache_valid[i] = 1;
     }
 }
 
@@ -323,11 +343,11 @@ uint8_t eb4a4d_get_output_data_length(void) {
     return 8;
 }
 
-const module_interface_t *eb4a4d_get_interface(void) {
+const module_interface_t* eb4a4d_get_interface(void) {
     return &eb4a4d_interface;
 }
 
-static uint16_t eb4a4d_parse_u16_le(const uint8_t *data) {
+static uint16_t eb4a4d_parse_u16_le(const uint8_t* data) {
     return ((uint16_t)data[1] << 8) | data[0];
 }
 
@@ -485,7 +505,7 @@ static void eb4a4d_dac_init(void) {
     timer_enable(TIMER1);
 }
 
-static uint16_t eb4a4d_filter_push(ad_filter_t *filter, uint16_t raw_value) {
+static uint16_t eb4a4d_filter_push(ad_filter_t* filter, uint16_t raw_value) {
     if (filter->count >= FILTER_BUFFER_SIZE) {
         filter->sum -= filter->buffer[filter->index];
     } else {
@@ -546,7 +566,7 @@ static uint16_t eb4a4d_mv_to_adc_count(uint16_t mv) {
 
 static void eb4a4d_update_vdda_data(void) {
     uint16_t vrefint_raw;
-    uint16_t vrefint_cal = (*(const uint16_t *)EB4A4D_VREFINT_CAL_ADDR) & 0x0FFFU;
+    uint16_t vrefint_cal = (*(const uint16_t*)EB4A4D_VREFINT_CAL_ADDR) & 0x0FFFU;
     uint32_t measured_vdda_mv;
 
     if (vrefint_dma_index >= adc_dma_channel_count) {
@@ -674,7 +694,7 @@ void bsp_ad_input_filter_date(void) {
 void bsp_ad_input_filter_update(void) {
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
         if (eb4a4d_config.ad_enable & (1 << i)) {
-            ad_filter_t *filter = &ad_filters[i];
+            ad_filter_t* filter = &ad_filters[i];
             if (bsp_get_tick() - filter->last_fliter_time < eb4a4d_config.ad_filter_time[i])
                 continue;
             filter->last_fliter_time = bsp_get_tick();
@@ -704,6 +724,12 @@ static uint16_t eb4a4d_read_adc_channel(uint8_t channel) {
         return 0;
     }
     return adc_dma_buffer[channel];
+}
+
+static void eb4a4d_invalidate_output_cache(void) {
+    for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
+        da_output_cache_valid[i] = 0;
+    }
 }
 
 static void eb4a4d_write_dac_channel(uint8_t channel, uint16_t value) {
@@ -844,11 +870,11 @@ uint8_t eb4a4d_get_open_circuit_status(void) {
     return open_circuit_status;
 }
 
-uint16_t *eb4a4d_get_open_circuit_raw_values(void) {
+uint16_t* eb4a4d_get_open_circuit_raw_values(void) {
     return open_circuit_raw_values;
 }
 
-uint16_t *eb4a4d_get_open_circuit_filtered_values(void) {
+uint16_t* eb4a4d_get_open_circuit_filtered_values(void) {
     return open_circuit_filtered_values;
 }
 
@@ -864,7 +890,7 @@ void eb4a4d_update_open_circuit_data(void) {
 void eb4a4d_update_open_circuit_updata(void) {
     uint8_t new_status = open_circuit_status;
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
-        ad_filter_t *filter = &open_circuit_filters[i];
+        ad_filter_t* filter = &open_circuit_filters[i];
         if (bsp_get_tick() - filter->last_fliter_time < 50) continue;
         filter->last_fliter_time = bsp_get_tick();
         /* 计算平均值 */
