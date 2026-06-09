@@ -36,19 +36,12 @@ int main(void) {
 
     //    test_init();
     while (1) {
-        
-        static uint32_t last_time = 0;
-        static uint32_t whole_time = 0;
-        static uint32_t max_time = 0;
-        
-        last_time = bsp_get_systick();
+
         ccbus_state_machine_handler();
 
         //        test_main_loop();
 
         bsp_led_refresh();
-        whole_time = bsp_get_systick() - last_time;
-        max_time = (whole_time > max_time)? whole_time:max_time;
     }
 }
 

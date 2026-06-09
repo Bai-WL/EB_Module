@@ -187,10 +187,10 @@ void eb4a4d_module_init(void) {
               GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7);
 
     /* PWM输出引脚 PB8-PB11 */
-    gpio_init(GPIOB, GPIO_MODE_AF_PP, GPIO_OSPEED_10MHZ,
+    gpio_init(GPIOB, GPIO_MODE_AF_PP, GPIO_OSPEED_50MHZ,
               GPIO_PIN_8 | GPIO_PIN_9 | GPIO_PIN_10 | GPIO_PIN_11);
     gpio_af_set(GPIOB, GPIO_AF_2, GPIO_PIN_8 | GPIO_PIN_9);   /* PB8/PB9: TIMER3_CH2/CH3 */
-    gpio_af_set(GPIOB, GPIO_AF_1, GPIO_PIN_10 | GPIO_PIN_11); /* PB10/PB11: TIMER1_CH2/CH3 */
+    gpio_af_set(GPIOB, GPIO_AF_0, GPIO_PIN_10 | GPIO_PIN_11); /* PB10/PB11: TIMER1_CH2/CH3 */
 
     /* AD通道选择控制引脚 PB12-PB15 */
     gpio_init(GPIOB, GPIO_MODE_OUT_PP, GPIO_OSPEED_2MHZ,
@@ -439,7 +439,7 @@ static void eb4a4d_dac_init(void) {
     timer_deinit(TIMER3);
     timer_struct_para_init(&timer_initpara);
 
-    timer_initpara.prescaler = 48 - 1;                  /* 预分频值 */
+    timer_initpara.prescaler = 1;                       /* 预分频值 */
     timer_initpara.alignedmode = TIMER_COUNTER_EDGE;    /* 边沿对齐模式 */
     timer_initpara.counterdirection = TIMER_COUNTER_UP; /* 向上计数 */
     timer_initpara.period = 4095;                       /* 周期值，12位分辨率 */
@@ -474,7 +474,7 @@ static void eb4a4d_dac_init(void) {
     timer_deinit(TIMER1);
     timer_struct_para_init(&timer_initpara);
 
-    timer_initpara.prescaler = 48 - 1;
+    timer_initpara.prescaler = 1;
     timer_initpara.alignedmode = TIMER_COUNTER_EDGE;
     timer_initpara.counterdirection = TIMER_COUNTER_UP;
     timer_initpara.period = 4095;
@@ -762,6 +762,9 @@ static void eb4a4d_set_dac_pwm(uint8_t channel, uint16_t pwm_value) {
         timer_channel_output_pulse_value_config(TIMER3, TIMER_CH_3, pwm_value);
         break;
     case 2:
+        if (pwm_value) {
+            __NOP();
+        }
         timer_channel_output_pulse_value_config(TIMER1, TIMER_CH_2, pwm_value);
         break;
     case 3:
