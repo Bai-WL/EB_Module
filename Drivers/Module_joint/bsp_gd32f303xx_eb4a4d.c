@@ -45,15 +45,16 @@
 #define EB4A4D_OPEN_CIRCUIT_THRESHOLD_MV 1600U
 
 #define EB4A4D_PARAM_AD_ENABLE 0U
-#define EB4A4D_PARAM_AD_MODE 1U
-#define EB4A4D_PARAM_AD_UPPER_LIMIT 5U
-#define EB4A4D_PARAM_AD_OFFSET 13U
-#define EB4A4D_PARAM_AD_FILTER_TIME 17U
-#define EB4A4D_PARAM_DA_MODE 21U
-#define EB4A4D_PARAM_DA_UPPER_LIMIT 25U
-#define EB4A4D_PARAM_DA_ENABLE 33U
-#define EB4A4D_PARAM_DA_STOP_CONFIG 34U
-#define EB4A4D_PARAM_DA_STOP_VALUE 35U
+#define EB4A4D_PARAM_RESERVED 1U /* 保留参数，默认值为0，当前不参与处理 */
+#define EB4A4D_PARAM_AD_MODE 2U
+#define EB4A4D_PARAM_AD_UPPER_LIMIT 6U
+#define EB4A4D_PARAM_AD_OFFSET 14U
+#define EB4A4D_PARAM_AD_FILTER_TIME 18U
+#define EB4A4D_PARAM_DA_MODE 22U
+#define EB4A4D_PARAM_DA_UPPER_LIMIT 26U
+#define EB4A4D_PARAM_DA_ENABLE 34U
+#define EB4A4D_PARAM_DA_STOP_CONFIG 35U
+#define EB4A4D_PARAM_DA_STOP_VALUE 36U
 #define EB4A4D_MODE_MAX 4U
 #define EB4A4D_LIMIT_MIN 100U
 #define EB4A4D_LIMIT_MAX 30000U
@@ -209,7 +210,7 @@ void eb4a4d_module_init(void) {
 void eb4a4d_process_app_params(uint8_t* params) {
     if (params == NULL) return;
 
-    /* EB4A4D有43个应用参数(byte0~byte42) */
+    /* EB4A4D有44个应用参数(byte0~byte43)，byte1为默认值0的保留参数。 */
 
     eb4a4d_config.ad_enable = params[EB4A4D_PARAM_AD_ENABLE] & 0x0F;
 

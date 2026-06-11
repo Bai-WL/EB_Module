@@ -59,7 +59,7 @@ static uint8_t ccbus_get_app_param_length(void) {
     case MODULE_TYPE_EB8YR:
         return 2;
     case MODULE_TYPE_EB4A4D:
-        return 43;
+        return 44;
     default:
         return 0;
     }
