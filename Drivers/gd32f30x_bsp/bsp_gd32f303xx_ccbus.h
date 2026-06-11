@@ -5,6 +5,12 @@
 #include "bsp_types.h"
 #include "bsp_gd32f303xx_timer.h"
 
+/* COB-ID低4位为站号，0保留为广播地址。 */
+#define CCBUS_BROADCAST_NODE_ID 0U
+#define CCBUS_NODE_ID_MASK 0x0FU
+#define CCBUS_NODE_ID_MIN 1U
+#define CCBUS_NODE_ID_MAX CCBUS_NODE_ID_MASK
+
 /* PLC从站状态定义 */
 typedef enum
 {
@@ -60,7 +66,7 @@ typedef enum
 /* 从站配置结构体 */
 typedef struct
 {
-    uint8_t node_id;        /* 站号 (1-15) */
+    uint8_t node_id;        /* 站号 (CCBUS_NODE_ID_MIN~CCBUS_NODE_ID_MAX) */
     uint8_t module_id_low;  /* Module-ID 低字节 */
     uint8_t module_id_high; /* Module-ID 高字节 */
     uint8_t version_low;    /* 版本号低字节 */

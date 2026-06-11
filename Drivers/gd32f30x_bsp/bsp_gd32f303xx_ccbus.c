@@ -325,7 +325,7 @@ void ccbus_handle_comm_param(can_message_t* msg) {
         if (ccbus_is_broadcast(msg->cob_id)) { /* 不接收广播*/
             break;
         }
-        if (param >= 1 && param <= 16) {
+        if (param >= CCBUS_NODE_ID_MIN && param <= CCBUS_NODE_ID_MAX) {
             slave_config.node_id = param;
         } else {
             status = 0x01;
@@ -551,16 +551,16 @@ void ccbus_send_can_message(uint32_t cob_id, uint8_t* data, uint8_t dlc) {
 
 uint8_t ccbus_get_node_id_from_cob(uint32_t cob_id) {
     /* COB-ID格式: Bit10~8固定为0, Bit7~4为指令, Bit3~0为站号 */
-    return (uint8_t)((cob_id) & 0x0F);
+    return (uint8_t)(cob_id & CCBUS_NODE_ID_MASK);
 }
 
 uint32_t ccbus_build_cob_id(uint8_t node_id, can_command_t cmd) {
     /* COB-ID格式: Bit10~8固定为0, Bit7~4为指令, Bit3~0为站号 */
-    return (node_id & 0x0F) | ((cmd & 0x0F) << 4);
+    return (node_id & CCBUS_NODE_ID_MASK) | ((cmd & 0x0F) << 4);
 }
 
 static uint8_t ccbus_is_broadcast(uint32_t cob_id) {
-    return (ccbus_get_node_id_from_cob(cob_id) == 0);
+    return (ccbus_get_node_id_from_cob(cob_id) == CCBUS_BROADCAST_NODE_ID);
 }
 
 static uint8_t ccbus_is_for_me(uint32_t cob_id) {
