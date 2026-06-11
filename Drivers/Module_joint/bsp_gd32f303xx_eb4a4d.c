@@ -1,5 +1,3 @@
-#include <string.h>
-
 #include "bsp_gd32f303xx_module.h"
 #include "gd32f30x_compat.h"
 #include "gd32f50x_adc.h"
@@ -18,18 +16,28 @@
 #define EB4A4D_VREFINT_CAL_ADDR ((uint32_t)0x1FFFF7FCU)
 #define EB4A4D_VDDA_MIN_MV 2500U
 #define EB4A4D_VDDA_MAX_MV 3600U
+#define EB4A4D_EMA_FRAC_BITS 8U
+#define EB4A4D_EMA_ROUNDING (1U << (EB4A4D_EMA_FRAC_BITS - 1U))
 
-/* 原理图：AD电压输入 24K/11K 分压；AD电流输入 249R 采样后同样分压。 */
+/*
+ * 原理图：
+ * - 电压模式：MOS关闭，按24K/11K分压。
+ * - 电流模式：MOS导通，输入端等效电阻为249R || (24K + 11K)，再由24K/11K分压到ADC。
+ */
 #define EB4A4D_AD_VOLT_10V_COUNT 3901U
 #define EB4A4D_AD_VOLT_5V_COUNT 1950U
 #define EB4A4D_AD_VOLT_1V_COUNT 390U
-#define EB4A4D_AD_CURR_20MA_COUNT 1942U
-#define EB4A4D_AD_CURR_4MA_COUNT 388U
+#define EB4A4D_AD_CURR_20MA_COUNT 1928U
+#define EB4A4D_AD_CURR_4MA_COUNT 386U
 
-/* 原理图手写标注：电流输出 = VDD * DUTY / 130，VDD 按 3.3V PWM 滤波电压计算。 */
-#define EB4A4D_DA_VOLT_10V_PWM 1614U
-#define EB4A4D_DA_VOLT_5V_PWM 807U
-#define EB4A4D_DA_VOLT_1V_PWM 161U
+/*
+ * DA输出为 Howland 电流源：Iout = Vpwm / 130R。
+ * 电压模式下 DAx_SEL 接通 1k 转换电阻，同时开路检测支路 13k+2k 也接在 DAx 到 AGND，
+ * 等效转换电阻为 1k || 15k = 937.5R，因此电压模式 PWM 需按 1k/937.5R = 16/15 补偿。
+ */
+#define EB4A4D_DA_VOLT_10V_PWM 1722U
+#define EB4A4D_DA_VOLT_5V_PWM 861U
+#define EB4A4D_DA_VOLT_1V_PWM 172U
 #define EB4A4D_DA_CURR_20MA_PWM 3227U
 #define EB4A4D_DA_CURR_4MA_PWM 645U
 
@@ -96,24 +104,15 @@ static uint16_t ad_raw_values[EB4A4D_CHANNEL_COUNT] = {0}; /* 原始ADC值 */
 static uint16_t ad_filtered_values[EB4A4D_CHANNEL_COUNT] = {
     0}; /* 滤波后的ADC值(修正后且对应上限后的值)*/
 
-/* 滤波缓冲区大小 */
-#define FILTER_BUFFER_SIZE 64
-
-typedef struct {
-    uint16_t buffer[FILTER_BUFFER_SIZE]; /* 滤波缓冲区 */
-    uint8_t index;                       /* 当前写入索引 */
-    uint8_t count;                       /* 有效数据计数 */
-    uint32_t sum;                        /* 缓冲区数据总和 */
-    uint16_t filtered_value;             /* 滤波后的值 */
-    uint32_t last_fliter_time;           /* 上一次滤波时间 */
-} ad_filter_t;
-
 typedef struct {
     uint16_t down;
     uint16_t up;
 } eb4a4d_range_t;
 
-static ad_filter_t ad_filters[EB4A4D_CHANNEL_COUNT] = {0}; /* 4个AD通道的滤波器 */
+/* AD通道EMA使用Q8定点状态，保留整数除法丢失的小数部分。 */
+static uint16_t ad_ema_values[EB4A4D_CHANNEL_COUNT] = {0};
+static uint32_t ad_ema_accumulators[EB4A4D_CHANNEL_COUNT] = {0};
+static uint8_t ad_ema_valid[EB4A4D_CHANNEL_COUNT] = {0};
 
 /* 输出数据缓冲区 */
 static uint16_t da_values[EB4A4D_CHANNEL_COUNT] = {0};
@@ -138,7 +137,7 @@ static uint16_t eb4a4d_map_adc_to_process_value(uint16_t adc_value, uint8_t mode
                                                 uint16_t upper_limit);
 static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode, uint16_t upper_limit);
 static uint16_t eb4a4d_parse_u16_le(const uint8_t* data);
-static uint16_t eb4a4d_filter_push(ad_filter_t* filter, uint16_t raw_value);
+
 static void eb4a4d_set_dac_mode_pin(uint8_t channel, FlagStatus voltage_mode);
 static void eb4a4d_set_dac_pwm(uint8_t channel, uint16_t pwm_value);
 static FlagStatus eb4a4d_ad_mode_is_current(uint8_t mode);
@@ -505,20 +504,6 @@ static void eb4a4d_dac_init(void) {
     timer_enable(TIMER1);
 }
 
-static uint16_t eb4a4d_filter_push(ad_filter_t* filter, uint16_t raw_value) {
-    if (filter->count >= FILTER_BUFFER_SIZE) {
-        filter->sum -= filter->buffer[filter->index];
-    } else {
-        filter->count++;
-    }
-    filter->buffer[filter->index] = raw_value;
-    filter->sum += raw_value;
-
-    filter->index = (filter->index + 1) % FILTER_BUFFER_SIZE;
-
-    return (uint16_t)(filter->sum / filter->count);
-}
-
 static uint16_t eb4a4d_scale_count_by_vdda(uint16_t count_at_3300mv) {
     uint32_t scaled_count;
 
@@ -675,6 +660,14 @@ static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode,
     return (uint16_t)(((uint32_t)value * (range.up - range.down)) / upper_limit + range.down);
 }
 
+/*
+ * AD通道单阶段EMA滤波（类EB16X架构）。
+ * 每1ms调用一次：采样 → EMA平滑 → 量程映射 → 偏移修正，一步完成。
+ * ad_filter_time 控制EMA时间常数：
+ *   n=0  → 直通（无滤波）
+ *   n=N  → EMA: val = val + (raw-val)/N，时间常数 ≈ N ms
+ * 首次有效采样直接初始化，避免滤波状态从0缓慢爬升。
+ */
 void bsp_ad_input_filter_date(void) {
     eb4a4d_update_vdda_data();
 
@@ -682,41 +675,48 @@ void bsp_ad_input_filter_date(void) {
         if (eb4a4d_config.ad_enable & (1 << i)) {
             uint16_t raw_value = eb4a4d_read_adc_channel(i);
             ad_raw_values[i] = raw_value;
-            eb4a4d_filter_push(&ad_filters[i], raw_value);
+
+            /* EMA 平滑 */
+            uint8_t n = eb4a4d_config.ad_filter_time[i];
+            uint32_t raw_fixed = (uint32_t)raw_value << EB4A4D_EMA_FRAC_BITS;
+            if (n == 0 || !ad_ema_valid[i]) {
+                ad_ema_accumulators[i] = raw_fixed;
+                ad_ema_valid[i] = 1;
+            } else {
+                int32_t delta = (int32_t)raw_fixed - (int32_t)ad_ema_accumulators[i];
+                ad_ema_accumulators[i] =
+                    (uint32_t)((int32_t)ad_ema_accumulators[i] + delta / (int32_t)n);
+            }
+            ad_ema_values[i] =
+                (uint16_t)((ad_ema_accumulators[i] + EB4A4D_EMA_ROUNDING) >> EB4A4D_EMA_FRAC_BITS);
+
+            /* 量程映射 */
+            uint16_t processed_value = eb4a4d_map_adc_to_process_value(
+                ad_ema_values[i], eb4a4d_config.ad_mode[i], eb4a4d_config.ad_upper_limit[i]);
+
+            /* 偏移修正 */
+            int32_t corrected_value = (int32_t)processed_value + eb4a4d_config.ad_offset[i];
+            if (corrected_value < 0) corrected_value = 0;
+            if (corrected_value > eb4a4d_config.ad_upper_limit[i]) {
+                corrected_value = eb4a4d_config.ad_upper_limit[i];
+            }
+
+            ad_filtered_values[i] = (uint16_t)corrected_value;
         } else {
             ad_raw_values[i] = 0;
+            ad_ema_values[i] = 0;
+            ad_ema_accumulators[i] = 0;
+            ad_ema_valid[i] = 0;
             ad_filtered_values[i] = 0;
         }
     }
     eb4a4d_update_open_circuit_data();
 }
 
+/*
+ * 滤波在 _date 阶段一步完成，此接口保留给模块框架调用。
+ */
 void bsp_ad_input_filter_update(void) {
-    for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
-        if (eb4a4d_config.ad_enable & (1 << i)) {
-            ad_filter_t* filter = &ad_filters[i];
-            if (bsp_get_tick() - filter->last_fliter_time < eb4a4d_config.ad_filter_time[i])
-                continue;
-            filter->last_fliter_time = bsp_get_tick();
-            /* 计算平均值 */
-            if (filter->count > 0) {
-                filter->filtered_value = (uint16_t)(filter->sum / filter->count);
-            } else {
-                filter->filtered_value = 0;
-            }
-
-            uint16_t processed_value = eb4a4d_map_adc_to_process_value(
-                filter->filtered_value, eb4a4d_config.ad_mode[i], eb4a4d_config.ad_upper_limit[i]);
-            int32_t corrected_value = (int32_t)processed_value + eb4a4d_config.ad_offset[i];
-            if (corrected_value < 0) corrected_value = 0;
-            if (corrected_value > 65535) corrected_value = 65535;
-
-            ad_filtered_values[i] = (uint16_t)corrected_value;
-        } else {
-            ad_filtered_values[i] = 0;
-        }
-    }
-
     eb4a4d_update_open_circuit_updata(); /*开路检测滤波处理*/
 }
 static uint16_t eb4a4d_read_adc_channel(uint8_t channel) {
@@ -838,7 +838,8 @@ uint8_t eb4a4d_get_enable_state(void) {
 static uint8_t open_circuit_status = 0x00; /* bit0~3对应DA0~DA3开路状态: 0正常, 1开路 */
 static uint16_t open_circuit_raw_values[EB4A4D_CHANNEL_COUNT] = {0};      /* 开路检查ADC原始值 */
 static uint16_t open_circuit_filtered_values[EB4A4D_CHANNEL_COUNT] = {0}; /* 开路检查ADC滤波后值 */
-static ad_filter_t open_circuit_filters[EB4A4D_CHANNEL_COUNT] = {0}; /* 4个开路检查通道的滤波器 */
+static uint16_t open_circuit_ema_values[EB4A4D_CHANNEL_COUNT] = {0};      /* 开路检查EMA滤波状态 */
+static uint32_t open_circuit_last_update = 0; /* 上一次开路状态更新时间 */
 
 static uint16_t eb4a4d_read_open_circuit_channel(uint8_t channel) {
     if (channel >= EB4A4D_CHANNEL_COUNT) return 0;
@@ -886,27 +887,23 @@ void eb4a4d_update_open_circuit_data(void) {
         uint16_t oc_value = eb4a4d_read_open_circuit_channel(i);
         open_circuit_raw_values[i] = oc_value;
 
-        eb4a4d_filter_push(&open_circuit_filters[i], oc_value);
+        /* EMA 平滑，固定时间常数 50ms */
+        uint32_t prev = open_circuit_ema_values[i];
+        open_circuit_ema_values[i] = (uint16_t)((prev * 49U + oc_value) / 50U);
+        open_circuit_filtered_values[i] = open_circuit_ema_values[i];
     }
 }
 
 void eb4a4d_update_open_circuit_updata(void) {
+    /* 50ms 更新一次开路状态 */
+    if (bsp_get_tick() - open_circuit_last_update < 50) return;
+    open_circuit_last_update = bsp_get_tick();
+
     uint8_t new_status = open_circuit_status;
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
-        ad_filter_t* filter = &open_circuit_filters[i];
-        if (bsp_get_tick() - filter->last_fliter_time < 50) continue;
-        filter->last_fliter_time = bsp_get_tick();
-        /* 计算平均值 */
-        if (filter->count > 0) {
-            filter->filtered_value = (uint16_t)(filter->sum / filter->count);
-        } else {
-            filter->filtered_value = 0;
-        }
-        open_circuit_filtered_values[i] = filter->filtered_value;
-
         if ((eb4a4d_config.da_enable & (1 << i)) &&
             eb4a4d_da_mode_is_current(eb4a4d_config.da_mode[i]) == SET) {
-            if (open_circuit_filtered_values[i] >
+            if (open_circuit_ema_values[i] >
                 eb4a4d_mv_to_adc_count(EB4A4D_OPEN_CIRCUIT_THRESHOLD_MV)) {
                 new_status |= (1 << i); /* 开路 */
             } else {
