@@ -100,6 +100,7 @@ void bsp_led_refresh(void) {
     // test_end
     if (type == MODULE_TYPE_EB4A4D) {
         bsp_output_reset(LED_PA8_MASK);
+        bsp_output_reset(LED_GROUP_PB_MASK);
     } else {
         bsp_output_reset(LED_PA8_MASK | LED_PA9_MASK);
         bsp_output_reset(LED_GROUP_PB_MASK);

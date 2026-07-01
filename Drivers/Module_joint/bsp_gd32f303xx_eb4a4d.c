@@ -81,14 +81,14 @@ typedef struct {
 /* 模块状态 */
 static eb4a4d_config_t eb4a4d_config = {
     /* AD默认配置 */
-    .ad_enable = 0x0F,       /* 所有AD通道使能 */
+    .ad_enable = 0x00,       /* 所有AD通道使能 */
     .ad_mode = {2, 2, 2, 2}, /* 默认: 0~10V模式 */
     .ad_upper_limit = {4000, 4000, 4000, 4000},
     .ad_offset = {0, 0, 0, 0},
     .ad_filter_time = {10, 10, 10, 10},
 
     /* DA默认配置 */
-    .da_enable = 0x0F,       /* 所有DA通道使能 */
+    .da_enable = 0x00,       /* 所有DA通道使能 */
     .da_mode = {0, 0, 0, 0}, /* 默认: 0~10V模式 */
     .da_upper_limit = {4000, 4000, 4000, 4000},
     .da_stop_config = 0x00, /* 停止时按设定值 */
