@@ -123,7 +123,7 @@ static uint8_t da_output_cache_valid[EB4A4D_CHANNEL_COUNT] = {0};
 
 static void eb4a4d_adc_init(void);
 static void eb4a4d_dac_init(void);
-static uint16_t eb4a4d_read_adc_channel(uint8_t channel);
+static void eb4a4d_copy_adc_snapshot(uint16_t adc_snapshot[EB4A4D_ADC_DMA_CHANNELS_MAX]);
 static void eb4a4d_force_dac_channel_zero(uint8_t channel);
 static void eb4a4d_write_dac_channel(uint8_t channel, uint16_t value);
 static void eb4a4d_invalidate_output_cache(void);
@@ -131,7 +131,7 @@ static void eb4a4d_update_hardware_config(void);
 static uint16_t eb4a4d_scale_count_by_vdda(uint16_t count_at_3300mv);
 static uint16_t eb4a4d_scale_pwm_by_vdda(uint16_t pwm_at_3300mv);
 static uint16_t eb4a4d_mv_to_adc_count(uint16_t mv);
-static void eb4a4d_update_vdda_data(void);
+static void eb4a4d_update_vdda_data(const uint16_t* adc_values);
 static eb4a4d_range_t eb4a4d_get_ad_range(uint8_t mode);
 static eb4a4d_range_t eb4a4d_get_da_range(uint8_t mode);
 static uint16_t eb4a4d_map_adc_to_process_value(uint16_t adc_value, uint8_t mode,
@@ -145,6 +145,7 @@ static FlagStatus eb4a4d_ad_mode_is_current(uint8_t mode);
 static FlagStatus eb4a4d_da_mode_is_current(uint8_t mode);
 void bsp_ad_input_filter_date(void);
 void bsp_ad_input_filter_update(void);
+static void eb4a4d_update_open_circuit_data_from_snapshot(const uint16_t* adc_values);
 void eb4a4d_update_open_circuit_data(void);
 void eb4a4d_update_open_circuit_updata(void);
 void eb4a4d_unused_pins_init(void);
@@ -550,16 +551,31 @@ static uint16_t eb4a4d_mv_to_adc_count(uint16_t mv) {
     return (uint16_t)adc_count;
 }
 
-static void eb4a4d_update_vdda_data(void) {
+static void eb4a4d_copy_adc_snapshot(uint16_t adc_snapshot[EB4A4D_ADC_DMA_CHANNELS_MAX]) {
+    uint8_t count = adc_dma_channel_count;
+
+    if (count > EB4A4D_ADC_DMA_CHANNELS_MAX) {
+        count = EB4A4D_ADC_DMA_CHANNELS_MAX;
+    }
+
+    for (uint8_t i = 0; i < count; i++) {
+        adc_snapshot[i] = adc_dma_buffer[i] & 0x0FFFU;
+    }
+    for (uint8_t i = count; i < EB4A4D_ADC_DMA_CHANNELS_MAX; i++) {
+        adc_snapshot[i] = 0;
+    }
+}
+
+static void eb4a4d_update_vdda_data(const uint16_t* adc_values) {
     uint16_t vrefint_raw;
     uint16_t vrefint_cal = (*(const uint16_t*)EB4A4D_VREFINT_CAL_ADDR) & 0x0FFFU;
     uint32_t measured_vdda_mv;
 
-    if (vrefint_dma_index >= adc_dma_channel_count) {
+    if (adc_values == NULL || vrefint_dma_index >= adc_dma_channel_count) {
         return;
     }
 
-    vrefint_raw = adc_dma_buffer[vrefint_dma_index] & 0x0FFFU;
+    vrefint_raw = adc_values[vrefint_dma_index] & 0x0FFFU;
     if (vrefint_raw == 0 || vrefint_cal == 0 || vrefint_cal == 0x0FFFU) {
         return;
     }
@@ -662,40 +678,68 @@ static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode,
 }
 
 /*
- * AD通道单阶段EMA滤波（类EB16X架构）。
- * 每1ms调用一次：采样 → EMA平滑 → 量程映射 → 偏移修正，一步完成。
- * ad_filter_time 控制EMA时间常数：
- *   n=0  → 直通（无滤波）
- *   n=N  → EMA: val = val + (raw-val)/N，时间常数 ≈ N ms
- * 首次有效采样直接初始化，避免滤波状态从0缓慢爬升。
+ * EB4A4D AD输入采样与滤波主处理函数。
+ *
+ * 调用位置：
+ * - 由模块框架的 read_inputs_fliter 接口调用。
+ * - 当前由 CCBus 主循环按 1ms tick 节奏触发，不再直接放在 TIMER2 ISR 中执行。
+ *
+ * 本函数一次完成一轮 AD 输入处理：
+ * 1. 复制 ADC DMA buffer 到本地快照 adc_snapshot[]。
+ *    后续 VDDA、AD通道和开路检测都使用同一份快照，避免同一轮计算中多次读取
+ *    adc_dma_buffer[] 时读到不同转换时刻的数据。注意该快照没有暂停 DMA，只保证
+ *    本函数后续步骤复用同一份拷贝。
+ * 2. 根据快照中的 VREFINT 通道更新 vdda_mv。
+ *    AD量程上下限会通过 vdda_mv 做参考电压补偿，因此必须先更新 VDDA，再做量程映射。
+ * 3. 逐通道处理 AD0~AD3：
+ *    - 通道使能时，读取快照中的原始 ADC 计数并保存到 ad_raw_values[]。
+ *    - 使用 Q8 定点 EMA 做软件滤波，保留小数部分，减少整数除法导致的稳态低偏差。
+ *    - 将滤波后的 ADC 计数按当前模式和上限映射为过程量。
+ *    - 叠加应用参数中的偏移修正，并钳位到 0~ad_upper_limit。
+ *    - 通道禁用时，清零原始值、EMA状态和最终输入值，避免重新使能时沿用旧状态。
+ * 4. 使用同一份 ADC 快照更新 DA 电流模式开路检测的原始值和 EMA 值。
+ *
+ * ad_filter_time 的含义：
+ * - n = 0 或首次有效采样：直接采用当前原始值初始化 EMA。
+ * - n = N：执行 EMA = EMA + (raw - EMA) / N，N 越大响应越慢、平滑越强。
  */
 void bsp_ad_input_filter_date(void) {
-    eb4a4d_update_vdda_data();
+    uint16_t adc_snapshot[EB4A4D_ADC_DMA_CHANNELS_MAX];
+
+    /* 先复制一轮 ADC 快照，本函数后续所有采样相关计算都基于该快照。 */
+    eb4a4d_copy_adc_snapshot(adc_snapshot);
+
+    /* 先更新 VDDA；后续 AD 量程映射和开路阈值都依赖 vdda_mv。 */
+    eb4a4d_update_vdda_data(adc_snapshot);
 
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
         if (eb4a4d_config.ad_enable & (1 << i)) {
-            uint16_t raw_value = eb4a4d_read_adc_channel(i);
+            /* adc_snapshot[0..3] 固定对应 AD0~AD3。 */
+            uint16_t raw_value = adc_snapshot[i];
             ad_raw_values[i] = raw_value;
 
-            /* EMA 平滑 */
+            /* Q8定点EMA：左移保留小数位，避免每次整数除法后丢失小数。 */
             uint8_t n = eb4a4d_config.ad_filter_time[i];
             uint32_t raw_fixed = (uint32_t)raw_value << EB4A4D_EMA_FRAC_BITS;
             if (n == 0 || !ad_ema_valid[i]) {
+                /* 直通或首次采样直接初始化，避免从0开始产生人为慢爬升。 */
                 ad_ema_accumulators[i] = raw_fixed;
                 ad_ema_valid[i] = 1;
             } else {
+                /* 支持正负变化：先用有符号delta计算，再写回Q8累加器。 */
                 int32_t delta = (int32_t)raw_fixed - (int32_t)ad_ema_accumulators[i];
                 ad_ema_accumulators[i] =
                     (uint32_t)((int32_t)ad_ema_accumulators[i] + delta / (int32_t)n);
             }
+            /* Q8转回整数ADC计数，带四舍五入。 */
             ad_ema_values[i] =
                 (uint16_t)((ad_ema_accumulators[i] + EB4A4D_EMA_ROUNDING) >> EB4A4D_EMA_FRAC_BITS);
 
-            /* 量程映射 */
+            /* 按AD模式把ADC计数映射为0~ad_upper_limit的过程量。 */
             uint16_t processed_value = eb4a4d_map_adc_to_process_value(
                 ad_ema_values[i], eb4a4d_config.ad_mode[i], eb4a4d_config.ad_upper_limit[i]);
 
-            /* 偏移修正 */
+            /* 偏移修正允许负值；修正后必须再次钳位，避免对外上报越界。 */
             int32_t corrected_value = (int32_t)processed_value + eb4a4d_config.ad_offset[i];
             if (corrected_value < 0) corrected_value = 0;
             if (corrected_value > eb4a4d_config.ad_upper_limit[i]) {
@@ -704,6 +748,7 @@ void bsp_ad_input_filter_date(void) {
 
             ad_filtered_values[i] = (uint16_t)corrected_value;
         } else {
+            /* 通道禁用时清空EMA有效标志，下一次使能会用首个样本重新初始化。 */
             ad_raw_values[i] = 0;
             ad_ema_values[i] = 0;
             ad_ema_accumulators[i] = 0;
@@ -711,7 +756,9 @@ void bsp_ad_input_filter_date(void) {
             ad_filtered_values[i] = 0;
         }
     }
-    eb4a4d_update_open_circuit_data();
+
+    /* 开路检测原始值和EMA也使用同一份ADC快照，保持本轮数据一致。 */
+    eb4a4d_update_open_circuit_data_from_snapshot(adc_snapshot);
 }
 
 /*
@@ -719,12 +766,6 @@ void bsp_ad_input_filter_date(void) {
  */
 void bsp_ad_input_filter_update(void) {
     eb4a4d_update_open_circuit_updata(); /*开路检测滤波处理*/
-}
-static uint16_t eb4a4d_read_adc_channel(uint8_t channel) {
-    if (channel >= EB4A4D_CHANNEL_COUNT) {
-        return 0;
-    }
-    return adc_dma_buffer[channel];
 }
 
 static void eb4a4d_invalidate_output_cache(void) {
@@ -842,19 +883,16 @@ static uint16_t open_circuit_filtered_values[EB4A4D_CHANNEL_COUNT] = {0}; /* 开
 static uint16_t open_circuit_ema_values[EB4A4D_CHANNEL_COUNT] = {0};      /* 开路检查EMA滤波状态 */
 static uint32_t open_circuit_last_update = 0; /* 上一次开路状态更新时间 */
 
-static uint16_t eb4a4d_read_open_circuit_channel(uint8_t channel) {
-    if (channel >= EB4A4D_CHANNEL_COUNT) return 0;
-
-    return adc_dma_buffer[EB4A4D_CHANNEL_COUNT + channel];
-}
-
 void eb4a4d_check_open_circuit(void) {
     uint8_t new_status = 0x00;
+    uint16_t adc_snapshot[EB4A4D_ADC_DMA_CHANNELS_MAX];
+
+    eb4a4d_copy_adc_snapshot(adc_snapshot);
 
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
         if ((eb4a4d_config.da_enable & (1 << i)) &&
             eb4a4d_da_mode_is_current(eb4a4d_config.da_mode[i]) == SET) {
-            uint16_t oc_value = eb4a4d_read_open_circuit_channel(i);
+            uint16_t oc_value = adc_snapshot[EB4A4D_CHANNEL_COUNT + i];
             open_circuit_raw_values[i] = oc_value;
 
             if (oc_value > eb4a4d_mv_to_adc_count(EB4A4D_OPEN_CIRCUIT_THRESHOLD_MV)) {
@@ -883,9 +921,13 @@ uint16_t* eb4a4d_get_open_circuit_filtered_values(void) {
     return open_circuit_filtered_values;
 }
 
-void eb4a4d_update_open_circuit_data(void) {
+static void eb4a4d_update_open_circuit_data_from_snapshot(const uint16_t* adc_values) {
+    if (adc_values == NULL) {
+        return;
+    }
+
     for (uint8_t i = 0; i < EB4A4D_CHANNEL_COUNT; i++) {
-        uint16_t oc_value = eb4a4d_read_open_circuit_channel(i);
+        uint16_t oc_value = adc_values[EB4A4D_CHANNEL_COUNT + i];
         open_circuit_raw_values[i] = oc_value;
 
         /* EMA 平滑，固定时间常数 50ms */
@@ -893,6 +935,13 @@ void eb4a4d_update_open_circuit_data(void) {
         open_circuit_ema_values[i] = (uint16_t)((prev * 49U + oc_value) / 50U);
         open_circuit_filtered_values[i] = open_circuit_ema_values[i];
     }
+}
+
+void eb4a4d_update_open_circuit_data(void) {
+    uint16_t adc_snapshot[EB4A4D_ADC_DMA_CHANNELS_MAX];
+
+    eb4a4d_copy_adc_snapshot(adc_snapshot);
+    eb4a4d_update_open_circuit_data_from_snapshot(adc_snapshot);
 }
 
 void eb4a4d_update_open_circuit_updata(void) {

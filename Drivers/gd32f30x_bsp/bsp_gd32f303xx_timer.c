@@ -13,21 +13,16 @@
 #include "gd32f50x.h"
 #include "gd32f50x_timer.h"
 #include "gd32f50x_rcu.h"
-#include "bsp_gd32f303xx_inputX.h"
 #include "bsp_gd32f303xx_init.h"
 #include "bsp_gd32f303xx_ccbus.h"
-#include "bsp_gd32f303xx_module.h"
 
 #define TIMER_PRESCALER 479U
 volatile uint32_t _tick = 0;
-volatile uint32_t count = 0;
 
 void bsp_TimerStart(void);
 void bsp_Timer2Init(void);
 // void bsp_Timer3Init(void);
 void bsp_Timer4Init(void);
-
-void ccbus_check_recieve_output_data(void); // 检测主站在30ms内是否给定"I/0输出数据"
 
 void bsp_TimerInit(void)
 {
@@ -131,16 +126,6 @@ void TIMER2_IRQHandler(void)
     {
         timer_interrupt_flag_clear(TIMER2, TIMER_INT_FLAG_UP);
         _tick++;
-
-        ccbus_check_recieve_output_data();
-        module_read_inputs(); /*每一次程序周期则记录一次数据(包括X模块的X输入,或者AD模块的ADC采集输入数据)*/
-
-        /* 置ON发送输入数据标志 */
-        if (!(_tick % (slave_config.send_period)))
-        {
-            extern volatile uint8_t slave_tx_flag;
-            slave_tx_flag = 1;
-        }
     }
 }
 // void TIMER3_IRQHandler(void)
@@ -170,30 +155,4 @@ void TIMER4_IRQHandler(void)
 uint32_t bsp_get_tick(void)
 {
     return _tick;
-}
-
-/*进入SIOP或者RUN时开始每30ms检测一次是否接收到"给定从站I/O输出数据" */
-void ccbus_check_recieve_output_data(void)
-{
-    if (module_get_current_type() == MODULE_TYPE_EB16X)
-        return;
-    if (slave_status.current_state == SLAVE_STATE_STOP || slave_status.current_state == SLAVE_STATE_RUN)
-    {
-        if (_tick - count > 30) /*超时为30ms*/
-        {
-            count = _tick;
-            if (!slave_status.output_flag)
-            {
-                slave_status.comm_timeout = 1;
-            }
-            else
-            {
-                slave_status.output_flag = 0;
-            }
-        }
-    }
-    else
-    {
-        count = _tick;
-    }
 }

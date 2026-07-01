@@ -38,6 +38,8 @@ slave_status_t slave_status = {
 static can_message_t rx_msg[MAX_QUEUE_SIZE] = {0}; /*存储信息环形队列*/
 static uint8_t que_head = 0;
 static uint8_t que_tail = 0;
+static uint32_t ccbus_handled_tick = 0;
+static uint32_t ccbus_output_check_tick = 0;
 
 uint8_t io_input_data[8] = {0};
 uint8_t io_output_data[8] = {0};
@@ -69,6 +71,8 @@ static void ccbus_can_init(void);
 static void ccbus_gpio_init(void);
 static uint8_t ccbus_is_broadcast(uint32_t cob_id);
 static uint8_t ccbus_is_for_me(uint32_t cob_id);
+static void ccbus_process_1ms_jobs(void);
+static void ccbus_check_recieve_output_data(uint32_t tick);
 
 void ccbus_init(void) {
     ccbus_gpio_init();
@@ -81,10 +85,13 @@ void ccbus_init(void) {
 /*初始化函数(仅复位时调用)*/
 void ccbus_slave_init(void) {
     const module_interface_t* module = module_get_interface();
+    uint32_t tick = bsp_get_tick();
 
     slave_config.node_id = 15;
     slave_config.power_ctrl = POWER_OFF;
     slave_config.param_received = 0;
+    ccbus_handled_tick = tick;
+    ccbus_output_check_tick = tick;
 
     /* 从模块接口获取模块信息 */
     if (module != NULL) {
@@ -111,7 +118,11 @@ void ccbus_slave_init(void) {
 }
 /*从站进入INIT状态调用(非复位时调用)*/
 void ccbus_slave_state_to_init(void) {
+    uint32_t tick = bsp_get_tick();
+
     slave_status.current_state = SLAVE_STATE_INIT;
+    ccbus_handled_tick = tick;
+    ccbus_output_check_tick = tick;
 
     slave_status.output_flag = 0;
     slave_status.comm_timeout = 0;
@@ -185,8 +196,7 @@ void ccbus_state_machine_handler(void) {
     // static uint32_t last_tick = 0;
     const module_interface_t* module = module_get_interface();
 
-    //    module_read_inputs();
-    //    /*每一次程序周期则记录一次数据(包括X模块的X输入,或者AD模块的ADC采集输入数据)*/
+    ccbus_process_1ms_jobs();
 
     module_fliter_input_handler(); /*滤波处理*/
 
@@ -582,18 +592,6 @@ void ccbus_check_timeout(void) {
     }
 }
 
-// void ccbus_check_recieve_output_data(void)
-// {
-//     if (slave_status.current_state == SLAVE_STATE_STOP || slave_status.current_state ==
-//     SLAVE_STATE_RUN)
-//     {
-//         if (!slave_status.output_flag)
-//         {
-//             slave_status.output_flag = 0;
-//             slave_status.comm_timeout = 1;
-//         }
-//     }
-// }
 void ccbus_power_ctrl(void) {
     if (slave_config.power_ctrl == POWER_ON) {
         gpio_bit_set(GPIOC, GPIO_PIN_13);
@@ -637,5 +635,45 @@ void refresh_input_data(void) {
                 }
             }
         }
+    }
+}
+
+static void ccbus_process_1ms_jobs(void) {
+    uint32_t current_tick = bsp_get_tick();
+
+    if (ccbus_handled_tick == current_tick) {
+        return;
+    }
+
+    ccbus_handled_tick = current_tick;
+
+    ccbus_check_recieve_output_data(current_tick);
+    module_read_inputs(); /* 每轮主循环最多处理一次输入采样 */
+
+    if (slave_config.send_period > 0U &&
+        (current_tick % slave_config.send_period) == 0U) {
+        slave_tx_flag = 1;
+    }
+}
+
+/* 进入SIOP或者RUN时开始每30ms检测一次是否接收到"给定从站I/O输出数据" */
+static void ccbus_check_recieve_output_data(uint32_t tick) {
+    if (module_get_current_type() == MODULE_TYPE_EB16X) {
+        return;
+    }
+
+    if (slave_status.current_state == SLAVE_STATE_STOP ||
+        slave_status.current_state == SLAVE_STATE_RUN) {
+        if (tick - ccbus_output_check_tick > 30U) /* 超时为30ms */
+        {
+            ccbus_output_check_tick = tick;
+            if (!slave_status.output_flag) {
+                slave_status.comm_timeout = 1;
+            } else {
+                slave_status.output_flag = 0;
+            }
+        }
+    } else {
+        ccbus_output_check_tick = tick;
     }
 }

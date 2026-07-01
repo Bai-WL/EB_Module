@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdint.h>
 
 #include "bsp_gd32f303xx_ccbus.h"
 #include "bsp_gd32f303xx_init.h"
@@ -9,6 +10,54 @@
 #include "gd32f50x_rcu.h"
 #include "test_can_loopback.h"
 #include "bsp_gd32f303xx_systick.h"
+
+#define MAIN_LOOP_TIME_TEST_ENABLE 1U
+
+#if MAIN_LOOP_TIME_TEST_ENABLE
+volatile uint32_t main_loop_last_cycles = 0;
+volatile uint32_t main_loop_max_cycles = 0;
+volatile uint32_t main_loop_min_cycles = 0xFFFFFFFFU;
+volatile uint32_t main_loop_count = 0;
+volatile uint32_t main_loop_core_clock_hz = 0;
+volatile uint8_t main_loop_time_test_ready = 0;
+
+static void main_loop_time_test_init(void) {
+    main_loop_core_clock_hz = SystemCoreClock;
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+
+    if ((DWT->CTRL & DWT_CTRL_NOCYCCNT_Msk) != 0U) {
+        main_loop_time_test_ready = 0;
+        return;
+    }
+
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    main_loop_time_test_ready = 1;
+}
+
+static uint32_t main_loop_time_test_now(void) {
+    return DWT->CYCCNT;
+}
+
+static void main_loop_time_test_update(uint32_t start_cycles) {
+    uint32_t elapsed_cycles;
+
+    if (!main_loop_time_test_ready) {
+        return;
+    }
+
+    elapsed_cycles = DWT->CYCCNT - start_cycles;
+    main_loop_last_cycles = elapsed_cycles;
+    if (elapsed_cycles > main_loop_max_cycles) {
+        main_loop_max_cycles = elapsed_cycles;
+    }
+    if (elapsed_cycles < main_loop_min_cycles) {
+        main_loop_min_cycles = elapsed_cycles;
+    }
+    main_loop_count++;
+}
+#endif
+
 /* 模块选择配置 */
 //  #define MODULE_TYPE MODULE_TYPE_EB16X /* EB16X模块 - 16输入 */
 //  #define MODULE_TYPE MODULE_TYPE_EB16YT /* EB16YT模块 - 16输出 */ //
@@ -34,14 +83,25 @@ int main(void) {
     /* 初始化硬件 */
     bsp_init();
 
+#if MAIN_LOOP_TIME_TEST_ENABLE
+    main_loop_time_test_init();
+#endif
+
     //    test_init();
     while (1) {
+#if MAIN_LOOP_TIME_TEST_ENABLE
+        uint32_t main_loop_start_cycles = main_loop_time_test_now();
+#endif
 
         ccbus_state_machine_handler();
 
         //        test_main_loop();
 
         bsp_led_refresh();
+
+#if MAIN_LOOP_TIME_TEST_ENABLE
+        main_loop_time_test_update(main_loop_start_cycles);
+#endif
     }
 }
 
