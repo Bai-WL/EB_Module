@@ -680,9 +680,6 @@ static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode,
 /*
  * EB4A4D AD输入采样与滤波主处理函数。
  *
- * 调用位置：
- * - 由模块框架的 read_inputs_fliter 接口调用。
- * - 当前由 CCBus 主循环按 1ms tick 节奏触发，不再直接放在 TIMER2 ISR 中执行。
  *
  * 本函数一次完成一轮 AD 输入处理：
  * 1. 复制 ADC DMA buffer 到本地快照 adc_snapshot[]。

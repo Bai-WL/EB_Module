@@ -130,15 +130,17 @@ const module_interface_t* eb8x8ytp_get_interface(void) {
 }
 
 void eb8x8yt_handle_stop_state(void) {
-    if ((eb8x8yt_config.stop_output_config & 0x01) == 0) {
-        /* 按设定值 */
-        if (!eb8x8yt_output_cache_valid ||
-            eb8x8yt_config.stop_output_value != eb8x8yt_output_cache) {
-            gpio_port_write(GPIOB, eb8x8yt_config.stop_output_value << 8 |
-                                       (gpio_output_port_get(GPIOB) & 0X00FF));
-            eb8x8yt_output_cache = eb8x8yt_config.stop_output_value;
-            eb8x8yt_output_cache_valid = 1;
-        }
+    uint8_t current_output = eb8x8yt_output_cache_valid
+                                 ? eb8x8yt_output_cache
+                                 : (uint8_t)(gpio_output_port_get(GPIOB) >> 8);
+    uint8_t stop_output = (current_output & eb8x8yt_config.stop_output_config) |
+                          (eb8x8yt_config.stop_output_value &
+                           (uint8_t)~eb8x8yt_config.stop_output_config);
+
+    if (!eb8x8yt_output_cache_valid || stop_output != eb8x8yt_output_cache) {
+        gpio_port_write(GPIOB, stop_output << 8 | (gpio_output_port_get(GPIOB) & 0X00FF));
+        eb8x8yt_output_cache = stop_output;
+        eb8x8yt_output_cache_valid = 1;
     }
 }
 

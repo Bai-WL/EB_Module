@@ -66,7 +66,7 @@ static void main_loop_time_test_update(uint32_t start_cycles) {
 //  #define MODULE_TYPE MODULE_TYPE_EB8X8YTP     /* EB8X8YP模块 - 8输入8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8YT        /* EB8YT模块 - 8输出 */
 //  #define MODULE_TYPE MODULE_TYPE_EB8YR        /* EB8YR模块 - 8输出 */
-  #define MODULE_TYPE MODULE_TYPE_EB4A4D       /* EB4A4D模块 - 4模拟输入4模拟输出 */
+  #define MODULE_TYPE MODULE_TYPE_EB4A4D         /* EB4A4D模块 - 4模拟输入4模拟输出 */
 
 /* 默认使用EB16X模块 */
 #ifndef MODULE_TYPE

@@ -144,24 +144,30 @@ const module_interface_t* eb16ytp_get_interface(void) {
 }
 
 void eb16yt_handle_stop_state(void) {
-    if ((eb16yt_config.stop_output_config[0] & 0x01) == 0) {
-        if (!eb16yt_output_cache_valid[0] ||
-            eb16yt_config.stop_output_value[0] != eb16yt_output_cache[0]) {
-            gpio_port_write(
-                GPIOA, eb16yt_config.stop_output_value[0] | (gpio_output_port_get(GPIOA) & 0xFF00));
-            eb16yt_output_cache[0] = eb16yt_config.stop_output_value[0];
-            eb16yt_output_cache_valid[0] = 1;
-        }
+    uint8_t current_output_low = eb16yt_output_cache_valid[0]
+                                     ? eb16yt_output_cache[0]
+                                     : (uint8_t)(gpio_output_port_get(GPIOA) & 0x00FF);
+    uint8_t stop_output_low =
+        (current_output_low & eb16yt_config.stop_output_config[0]) |
+        (eb16yt_config.stop_output_value[0] & (uint8_t)~eb16yt_config.stop_output_config[0]);
+
+    if (!eb16yt_output_cache_valid[0] || stop_output_low != eb16yt_output_cache[0]) {
+        gpio_port_write(GPIOA, stop_output_low | (gpio_output_port_get(GPIOA) & 0xFF00));
+        eb16yt_output_cache[0] = stop_output_low;
+        eb16yt_output_cache_valid[0] = 1;
     }
 
-    if ((eb16yt_config.stop_output_config[1] & 0x01) == 0) {
-        if (!eb16yt_output_cache_valid[1] ||
-            eb16yt_config.stop_output_value[1] != eb16yt_output_cache[1]) {
-            gpio_port_write(GPIOB, eb16yt_config.stop_output_value[1] << 8 |
-                                       (gpio_output_port_get(GPIOB) & 0x00FF));
-            eb16yt_output_cache[1] = eb16yt_config.stop_output_value[1];
-            eb16yt_output_cache_valid[1] = 1;
-        }
+    uint8_t current_output_high = eb16yt_output_cache_valid[1]
+                                      ? eb16yt_output_cache[1]
+                                      : (uint8_t)(gpio_output_port_get(GPIOB) >> 8);
+    uint8_t stop_output_high =
+        (current_output_high & eb16yt_config.stop_output_config[1]) |
+        (eb16yt_config.stop_output_value[1] & (uint8_t)~eb16yt_config.stop_output_config[1]);
+
+    if (!eb16yt_output_cache_valid[1] || stop_output_high != eb16yt_output_cache[1]) {
+        gpio_port_write(GPIOB, stop_output_high << 8 | (gpio_output_port_get(GPIOB) & 0x00FF));
+        eb16yt_output_cache[1] = stop_output_high;
+        eb16yt_output_cache_valid[1] = 1;
     }
 }
 void eb16yt_unused_pins_init(void) {

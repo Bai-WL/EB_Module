@@ -120,14 +120,16 @@ const module_interface_t* eb8yr_get_interface(void) {
     return &eb8yr_interface;
 }
 void eb8yt_handle_stop_state(void) {
-    if ((eb8yt_config.stop_output_config & 0x01) == 0) {
-        /* 按设定值 */
-        if (!eb8yt_output_cache_valid || eb8yt_config.stop_output_value != eb8yt_output_cache) {
-            gpio_port_write(
-                GPIOA, eb8yt_config.stop_output_value | (gpio_output_port_get(GPIOA) & 0XFF00));
-            eb8yt_output_cache = eb8yt_config.stop_output_value;
-            eb8yt_output_cache_valid = 1;
-        }
+    uint8_t current_output = eb8yt_output_cache_valid
+                                 ? eb8yt_output_cache
+                                 : (uint8_t)(gpio_output_port_get(GPIOA) & 0x00FF);
+    uint8_t stop_output = (current_output & eb8yt_config.stop_output_config) |
+                          (eb8yt_config.stop_output_value & (uint8_t)~eb8yt_config.stop_output_config);
+
+    if (!eb8yt_output_cache_valid || stop_output != eb8yt_output_cache) {
+        gpio_port_write(GPIOA, stop_output | (gpio_output_port_get(GPIOA) & 0XFF00));
+        eb8yt_output_cache = stop_output;
+        eb8yt_output_cache_valid = 1;
     }
 }
 
