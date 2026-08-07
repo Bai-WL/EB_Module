@@ -11,7 +11,7 @@
 #include "test_can_loopback.h"
 #include "bsp_gd32f303xx_systick.h"
 
-#define MAIN_LOOP_TIME_TEST_ENABLE 1U
+#define MAIN_LOOP_TIME_TEST_ENABLE 0U
 
 #if MAIN_LOOP_TIME_TEST_ENABLE
 volatile uint32_t main_loop_last_cycles = 0;
@@ -105,26 +105,3 @@ int main(void) {
     }
 }
 
-// int main(void)
-//{
-//     rcu_periph_clock_enable(RCU_AF);
-//     gpio_pin_remap_config(GPIO_SWJ_SWDPENABLE_REMAP,ENABLE);
-
-//     rcu_periph_clock_enable(RCU_GPIOA);
-//     rcu_periph_clock_enable(RCU_GPIOB);
-
-//    gpio_init(GPIOA, GPIO_MODE_OUT_PP, GPIO_OSPEED_10MHZ, OUTPUT_GROUP_A);
-//    gpio_init(GPIOB, GPIO_MODE_OUT_PP, GPIO_OSPEED_10MHZ, OUTPUT_GROUP_B);
-//    while (1)
-//    {
-//        static uint32_t last_time = 0;
-//        static uint32_t whole_time = 0;
-//        last_time = bsp_get_tick();
-//        whole_time = bsp_get_tick() - last_time;
-//        gpio_bit_set(GPIOA, GPIO_PIN_9);
-//        gpio_bit_set(GPIOA, GPIO_PIN_8);
-
-//        gpio_bit_set(GPIOA, GPIO_PIN_10);
-//        bsp_output_set(0XFF);
-//    }
-//}

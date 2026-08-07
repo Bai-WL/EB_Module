@@ -40,6 +40,8 @@
 #define EB4A4D_DA_VOLT_1V_PWM 172U
 #define EB4A4D_DA_CURR_20MA_PWM 3227U
 #define EB4A4D_DA_CURR_4MA_PWM 645U
+#define EB4A4D_DA_GAIN_Q15_UNITY 32768U
+#define EB4A4D_DA_GAIN_Q15_ROUNDING 16384U
 
 /* 原理图：DA电流输出开路检测 > 1.6V。 */
 #define EB4A4D_OPEN_CIRCUIT_THRESHOLD_MV 1600U
@@ -121,6 +123,12 @@ static uint16_t da_output_cache[EB4A4D_CHANNEL_COUNT] = {0};
 static uint16_t da_output_vdda_cache[EB4A4D_CHANNEL_COUNT] = {0};
 static uint8_t da_output_cache_valid[EB4A4D_CHANNEL_COUNT] = {0};
 
+/* 临时出厂增益常量：32768 = 1.00000。DA0电压按实测 1 / 0.973 预补偿。 */
+static const uint16_t da_voltage_gain_q15[EB4A4D_CHANNEL_COUNT] = {33678U, 33200,
+                                                                   EB4A4D_DA_GAIN_Q15_UNITY, 33876};
+static const uint16_t da_current_gain_q15[EB4A4D_CHANNEL_COUNT] = {33678U, 33200,
+                                                                   EB4A4D_DA_GAIN_Q15_UNITY, 33876};
+
 static void eb4a4d_adc_init(void);
 static void eb4a4d_dac_init(void);
 static void eb4a4d_copy_adc_snapshot(uint16_t adc_snapshot[EB4A4D_ADC_DMA_CHANNELS_MAX]);
@@ -137,6 +145,7 @@ static eb4a4d_range_t eb4a4d_get_da_range(uint8_t mode);
 static uint16_t eb4a4d_map_adc_to_process_value(uint16_t adc_value, uint8_t mode,
                                                 uint16_t upper_limit);
 static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode, uint16_t upper_limit);
+static uint16_t eb4a4d_apply_da_gain(uint8_t channel, uint8_t mode, uint16_t pwm_value);
 static uint16_t eb4a4d_parse_u16_le(const uint8_t* data);
 
 static void eb4a4d_set_dac_mode_pin(uint8_t channel, FlagStatus voltage_mode);
@@ -677,6 +686,24 @@ static uint16_t eb4a4d_map_process_value_to_pwm(uint16_t value, uint8_t mode,
     return (uint16_t)(((uint32_t)value * (range.up - range.down)) / upper_limit + range.down);
 }
 
+static uint16_t eb4a4d_apply_da_gain(uint8_t channel, uint8_t mode, uint16_t pwm_value) {
+    uint16_t gain_q15;
+    uint32_t scaled_pwm;
+
+    if (channel >= EB4A4D_CHANNEL_COUNT || pwm_value == 0) {
+        return pwm_value;
+    }
+
+    gain_q15 = eb4a4d_da_mode_is_current(mode) == SET ? da_current_gain_q15[channel]
+                                                      : da_voltage_gain_q15[channel];
+    scaled_pwm = ((uint32_t)pwm_value * gain_q15 + EB4A4D_DA_GAIN_Q15_ROUNDING) >> 15;
+    if (scaled_pwm > EB4A4D_PWM_MAX_COUNT) {
+        scaled_pwm = EB4A4D_PWM_MAX_COUNT;
+    }
+
+    return (uint16_t)scaled_pwm;
+}
+
 /*
  * EB4A4D AD输入采样与滤波主处理函数。
  *
@@ -783,6 +810,7 @@ static void eb4a4d_write_dac_channel(uint8_t channel, uint16_t value) {
 
     pwm_value = eb4a4d_map_process_value_to_pwm(value, eb4a4d_config.da_mode[channel],
                                                 eb4a4d_config.da_upper_limit[channel]);
+    pwm_value = eb4a4d_apply_da_gain(channel, eb4a4d_config.da_mode[channel], (uint16_t)pwm_value);
     if (pwm_value > EB4A4D_PWM_MAX_COUNT) pwm_value = EB4A4D_PWM_MAX_COUNT;
 
     eb4a4d_set_dac_pwm(channel, (uint16_t)pwm_value);

@@ -225,10 +225,10 @@ void ccbus_state_machine_handler(void) {
     case SLAVE_STATE_CONFIG:
         break;
     case SLAVE_STATE_STOP:
-        if (module != NULL && module->handle_stop_state != NULL) {
-            module->handle_stop_state();
-        }
-        break;
+        //        if (module != NULL && module->handle_stop_state != NULL) {
+        //            module->handle_stop_state();
+        //        }
+        //        break;
     case SLAVE_STATE_RUN:
         if (module != NULL && module->write_outputs != NULL) {
             module->write_outputs(io_output_data);
@@ -650,8 +650,7 @@ static void ccbus_process_1ms_jobs(void) {
     ccbus_check_recieve_output_data(current_tick);
     module_read_inputs(); /* 每轮主循环最多处理一次输入采样 */
 
-    if (slave_config.send_period > 0U &&
-        (current_tick % slave_config.send_period) == 0U) {
+    if (slave_config.send_period > 0U && (current_tick % slave_config.send_period) == 0U) {
         slave_tx_flag = 1;
     }
 }
