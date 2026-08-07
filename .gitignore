@@ -1,5 +1,12 @@
 /.vs
 /.vscode
 /Output
+/agent_memory
+/.reasonix
+/.codegraph
+/reasonix.toml
+*.uvguix.*
+EventRecorderStub.scvd
+JLinkLog.txt
 
 

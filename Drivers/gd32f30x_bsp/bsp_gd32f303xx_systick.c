@@ -9,7 +9,7 @@
  *
  */
 
-#include "gd32f30x.h"
+#include "gd32f50x.h"
 #include "bsp_gd32f303xx_inputX.h"
 #include "bsp_gd32f303xx_init.h"
 #include "bsp_gd32f303xx_systick.h"

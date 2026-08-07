@@ -10,19 +10,21 @@
       <TargetName>EB_Module</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
-      <pCCUsed>5060061::V5.06 update 1 (build 61)::ARMCC</pCCUsed>
+      <pArmCC>6220000::V6.22::ARMCLANG</pArmCC>
+      <pCCUsed>6220000::V6.22::ARMCLANG</pCCUsed>
+      <uAC6>9</uAC6>
       <TargetOption>
         <TargetCommonOption>
-          <Device>GD32F303CC</Device>
+          <Device>GD32F502CC</Device>
           <Vendor>GigaDevice</Vendor>
-          <PackID>GigaDevice.GD32F30x_DFP.2.2.3</PackID>
+          <PackID>GigaDevice.GD32F50x_DFP.1.0.0</PackID>
           <PackURL>https://gd32mcu.com/data/documents/pack/</PackURL>
-          <Cpu>IROM(0x08000000,0x040000) IRAM(0x20000000,0x0C000) CPUTYPE("Cortex-M4") FPU2 CLOCK(12000000) ELITTLE</Cpu>
+          <Cpu>IROM(0x08000000,0x040000) IRAM(0x20000000,0x10000) CPUTYPE("Cortex-M33") FPU2 CLOCK(12000000) ELITTLE</Cpu>
           <FlashUtilSpec></FlashUtilSpec>
           <StartupFile></StartupFile>
-          <FlashDriverDll>UL2CM3(-S0 -C0 -P0 -FD20000000 -FC1000 -FN1 -FF0GD32F30x_HD -FS08000000 -FL040000 -FP0($$Device:GD32F303CC$Flash\GD32F30x_HD.FLM))</FlashDriverDll>
+          <FlashDriverDll>UL2CM3(-S0 -C0 -P0 -FD20000000 -FC1000 -FN1 -FF0GD32F50x -FS08000000 -FL040000 -FP0($$Device:GD32F502CC$Flash\GD32F50x.FLM))</FlashDriverDll>
           <DeviceId>0</DeviceId>
-          <RegisterFile>$$Device:GD32F303CC$Device\Include\gd32f30x.h</RegisterFile>
+          <RegisterFile></RegisterFile>
           <MemoryEnv></MemoryEnv>
           <Cmp></Cmp>
           <Asm></Asm>
@@ -32,7 +34,7 @@
           <SLE66CMisc></SLE66CMisc>
           <SLE66AMisc></SLE66AMisc>
           <SLE66LinkerMisc></SLE66LinkerMisc>
-          <SFDFile>$$Device:GD32F303CC$SVD\GD32F30x_HD.svd</SFDFile>
+          <SFDFile>$$Device:GD32F502CC$SVD\GD32F50x.svd</SFDFile>
           <bCustSvd>0</bCustSvd>
           <UseEnv>0</UseEnv>
           <BinPath></BinPath>
@@ -108,14 +110,14 @@
           <ComprImg>1</ComprImg>
         </CommonProperty>
         <DllOption>
-          <SimDllName>SARMCM3.DLL</SimDllName>
-          <SimDllArguments> -REMAP -MPU</SimDllArguments>
-          <SimDlgDll>DCM.DLL</SimDlgDll>
-          <SimDlgDllArguments>-pCM4</SimDlgDllArguments>
+          <SimDllName></SimDllName>
+          <SimDllArguments></SimDllArguments>
+          <SimDlgDll></SimDlgDll>
+          <SimDlgDllArguments></SimDlgDllArguments>
           <TargetDllName>SARMCM3.DLL</TargetDllName>
-          <TargetDllArguments> -MPU</TargetDllArguments>
-          <TargetDlgDll>TCM.DLL</TargetDlgDll>
-          <TargetDlgDllArguments>-pCM4</TargetDlgDllArguments>
+          <TargetDllArguments>-pGD32F502CCT6</TargetDllArguments>
+          <TargetDlgDll></TargetDlgDll>
+          <TargetDlgDllArguments></TargetDlgDllArguments>
         </DllOption>
         <DebugOption>
           <OPTHX>
@@ -132,12 +134,12 @@
             <UseExternalTool>0</UseExternalTool>
             <RunIndependent>0</RunIndependent>
             <UpdateFlashBeforeDebugging>1</UpdateFlashBeforeDebugging>
-            <Capability>0</Capability>
-            <DriverSelection>-1</DriverSelection>
+            <Capability>1</Capability>
+            <DriverSelection>4096</DriverSelection>
           </Flash1>
           <bUseTDR>1</bUseTDR>
           <Flash2>BIN\UL2CM3.DLL</Flash2>
-          <Flash3></Flash3>
+          <Flash3>"" ()</Flash3>
           <Flash4></Flash4>
           <pFcarmOut></pFcarmOut>
           <pFcarmGrp></pFcarmGrp>
@@ -173,7 +175,7 @@
             <AdsLsxf>1</AdsLsxf>
             <RvctClst>0</RvctClst>
             <GenPPlst>0</GenPPlst>
-            <AdsCpuType>"Cortex-M4"</AdsCpuType>
+            <AdsCpuType>"Cortex-M33"</AdsCpuType>
             <RvctDeviceName></RvctDeviceName>
             <mOS>0</mOS>
             <uocRom>0</uocRom>
@@ -182,7 +184,10 @@
             <hadIRAM>1</hadIRAM>
             <hadXRAM>0</hadXRAM>
             <uocXRam>0</uocXRam>
-            <RvdsVP>2</RvdsVP>
+            <RvdsVP>1</RvdsVP>
+            <RvdsMve>0</RvdsMve>
+            <RvdsCdeCp>0</RvdsCdeCp>
+            <nBranchProt>0</nBranchProt>
             <hadIRAM2>0</hadIRAM2>
             <hadIROM2>0</hadIROM2>
             <StupSel>8</StupSel>
@@ -243,7 +248,7 @@
               <IRAM>
                 <Type>0</Type>
                 <StartAddress>0x20000000</StartAddress>
-                <Size>0xc000</Size>
+                <Size>0x10000</Size>
               </IRAM>
               <IROM>
                 <Type>1</Type>
@@ -298,7 +303,7 @@
               <OCR_RVCT9>
                 <Type>0</Type>
                 <StartAddress>0x20000000</StartAddress>
-                <Size>0xc000</Size>
+                <Size>0x10000</Size>
               </OCR_RVCT9>
               <OCR_RVCT10>
                 <Type>0</Type>
@@ -310,7 +315,7 @@
           </ArmAdsMisc>
           <Cads>
             <interw>1</interw>
-            <Optim>2</Optim>
+            <Optim>1</Optim>
             <oTime>0</oTime>
             <SplitLS>0</SplitLS>
             <OneElfS>1</OneElfS>
@@ -323,16 +328,20 @@
             <uThumb>0</uThumb>
             <uSurpInc>0</uSurpInc>
             <uC99>1</uC99>
+            <uGnu>0</uGnu>
             <useXO>0</useXO>
-            <v6Lang>1</v6Lang>
+            <v6Lang>3</v6Lang>
             <v6LangP>1</v6LangP>
             <vShortEn>1</vShortEn>
             <vShortWch>1</vShortWch>
+            <v6Lto>0</v6Lto>
+            <v6WtE>0</v6WtE>
+            <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_STDPERIPH_DRIVER,GD32F30X_HD</Define>
+              <Define>USE_STDPERIPH_DRIVER, GD32F50X, GD32F502</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\Drivers\CMSIS;..\..\Drivers\CMSIS\GD\GD32F30x\Include;..\..\Drivers\gd32f30x_bsp;..\..\Drivers\GD32F30x_standard_peripheral\Include;..\..\Drivers\Module_joint;..\..\User;..\..\Middlewares</IncludePath>
+              <IncludePath>..\..\Drivers\CMSIS;..\..\Drivers\CMSIS\GD\GD32F50x\Include;..\..\Drivers\gd32f30x_bsp;..\..\Drivers\GD32F50x_standard_peripheral\Include;..\..\Drivers\Module_joint;..\..\User;..\..\Middlewares</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -345,6 +354,7 @@
             <NoWarn>0</NoWarn>
             <uSurpInc>0</uSurpInc>
             <useXO>0</useXO>
+            <ClangAsOpt>1</ClangAsOpt>
             <VariousControls>
               <MiscControls></MiscControls>
               <Define></Define>
@@ -376,9 +386,9 @@
           <GroupName>Startup</GroupName>
           <Files>
             <File>
-              <FileName>startup_gd32f30x_hd.s</FileName>
+              <FileName>startup_gd32f50x.s</FileName>
               <FileType>2</FileType>
-              <FilePath>..\..\Drivers\CMSIS\GD\GD32F30x\Source\ARM\startup_gd32f30x_hd.s</FilePath>
+              <FilePath>..\..\Drivers\CMSIS\GD\GD32F50x\Source\ARM\startup_gd32f50x.s</FilePath>
             </File>
           </Files>
         </Group>
@@ -386,129 +396,164 @@
           <GroupName>User</GroupName>
           <Files>
             <File>
-              <FileName>system_gd32f30x.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\Drivers\CMSIS\GD\GD32F30x\Source\system_gd32f30x.c</FilePath>
-            </File>
-            <File>
-              <FileName>gd32f30x_it.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\User\gd32f30x_it.c</FilePath>
-            </File>
-            <File>
               <FileName>main.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\main.c</FilePath>
             </File>
+            <File>
+              <FileName>system_gd32f50x.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\CMSIS\GD\GD32F50x\Source\system_gd32f50x.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_it.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\gd32f50x_it.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
-          <GroupName>Drivers/GD32F30x_standard_peripheral</GroupName>
+          <GroupName>Drivers/GD32F50x_standard_peripheral</GroupName>
           <Files>
             <File>
-              <FileName>gd32f30x_adc.c</FileName>
+              <FileName>gd32f50x_adc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_adc.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_adc.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_can.c</FileName>
+              <FileName>gd32f50x_bkp.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_can.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_bkp.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_bkp.c</FileName>
+              <FileName>gd32f50x_can.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_bkp.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_can.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_crc.c</FileName>
+              <FileName>gd32f50x_cau.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_crc.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_cau.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_ctc.c</FileName>
+              <FileName>gd32f50x_cmp.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_ctc.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_cmp.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_dac.c</FileName>
+              <FileName>gd32f50x_crc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_dac.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_crc.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_dbg.c</FileName>
+              <FileName>gd32f50x_ctc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_dbg.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_ctc.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_dma.c</FileName>
+              <FileName>gd32f50x_dac.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_dma.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_dac.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_exmc.c</FileName>
+              <FileName>gd32f50x_dbg.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_exmc.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_dbg.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_fmc.c</FileName>
+              <FileName>gd32f50x_dma.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_fmc.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_dma.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_gpio.c</FileName>
+              <FileName>gd32f50x_exmc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_gpio.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_exmc.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_i2c.c</FileName>
+              <FileName>gd32f50x_exti.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_i2c.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_exti.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_misc.c</FileName>
+              <FileName>gd32f50x_fmc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_misc.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_fmc.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_pmu.c</FileName>
+              <FileName>gd32f50x_fwdgt.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_pmu.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_fwdgt.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_rcu.c</FileName>
+              <FileName>gd32f50x_gpio.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_rcu.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_gpio.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_rtc.c</FileName>
+              <FileName>gd32f50x_hau.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_rtc.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_hau.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_sdio.c</FileName>
+              <FileName>gd32f50x_i2c.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_sdio.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_i2c.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_spi.c</FileName>
+              <FileName>gd32f50x_misc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_spi.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_misc.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_timer.c</FileName>
+              <FileName>gd32f50x_pmu.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_timer.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_pmu.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_usart.c</FileName>
+              <FileName>gd32f50x_rcu.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_usart.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_rcu.c</FilePath>
             </File>
             <File>
-              <FileName>gd32f30x_wwdgt.c</FileName>
+              <FileName>gd32f50x_rtc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Drivers\GD32F30x_standard_peripheral\Source\gd32f30x_wwdgt.c</FilePath>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_rtc.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_spi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_spi.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_syscfg.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_syscfg.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_timer.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_trigsel.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_trigsel.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_trng.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_trng.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_usart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_usart.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f50x_wwdgt.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Drivers\GD32F50x_standard_peripheral\Source\gd32f50x_wwdgt.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -529,11 +574,6 @@
               <FileName>bsp_gd32f303xx_inputX.C</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\Drivers\gd32f30x_bsp\bsp_gd32f303xx_inputX.C</FilePath>
-            </File>
-            <File>
-              <FileName>bsp_gd32f303xx_output.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\Drivers\gd32f30x_bsp\bsp_gd32f303xx_output.c</FilePath>
             </File>
             <File>
               <FileName>bsp_gd32f303xx_led.c</FileName>
@@ -598,5 +638,20 @@
       </Groups>
     </Target>
   </Targets>
+
+  <RTE>
+    <apis/>
+    <components/>
+    <files/>
+  </RTE>
+
+  <LayerInfo>
+    <Layers>
+      <Layer>
+        <LayName>20251219_EB</LayName>
+        <LayPrjMark>1</LayPrjMark>
+      </Layer>
+    </Layers>
+  </LayerInfo>
 
 </Project>

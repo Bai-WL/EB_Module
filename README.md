@@ -1,356 +1,201 @@
-# EB_Module - GD32F303 PLC扩展模块从站实现
+# EB_Module
 
-## 项目概述
+基于 **GD32F502CCT6** 的 PLC 扩展模块从站固件。项目通过经典 CAN 实现 CCBus
+通信，使用统一模块接口支持数字量输入、数字量输出和模拟量输入输出模块。
 
-本项目是基于GD32F303微控制器的PLC扩展模块从站实现，支持多种数字/模拟输入输出扩展模块。采用CAN 2.0标准帧通信协议，支持一主多从网络架构，适用于工业自动化控制系统。
+> 仓库中部分 BSP 文件仍保留 `gd32f303xx` 历史命名，但当前工程、CMSIS 和标准外设库
+> 均面向 GD32F50x，Keil 目标器件为 `GD32F502CC`。
 
-**核心特性：**
-- 完整的CCBus通信协议实现
-- 模块化设计，支持多种扩展模块类型
-- 状态机管理（Init/Config/Stop/Run）
-- 可配置的应用参数
-- DMA传输和高级滤波算法
-- 开源且易于扩展
+## 当前状态
 
-## 支持的模块类型
+- 当前默认编译模块：`EB4A4D`
+- MCU：GD32F502CCT6，Cortex-M33
+- 工程：Keil MDK-ARM
+- 通信：CAN 2.0 标准数据帧，1 Mbit/s
+- 状态机：`INIT`、`CONFIG`、`STOP`、`RUN`
+- 默认站号：15
+- 默认输入发送周期：5 ms
 
-| 模块类型 | Module-ID | 描述 | 输入/输出配置 |
-|---------|-----------|------|--------------|
-| EB16X | 0x0100 | 16通道数字输入模块 | 16输入 |
-| EB16YT | 0x0101 | 16通道数字输出模块 | 16输出 |
-| EB8X8YT | 0x0103 | 8通道数字输入/8通道数字输出模块 | 8输入 + 8输出 |
-| EB8YT | 0x0105 | 8通道数字输出模块 | 8输出 |
-| EB4A4D | 0x0200 | 4通道模拟输入/4通道模拟输出模块 | 4模拟输入 + 4模拟输出 |
+## 支持的模块
 
-## 硬件要求
+| 模块 | Module-ID | 输入长度 | 输出长度 | 应用参数长度 |
+| --- | ---: | ---: | ---: | ---: |
+| EB16X | `0x1002` | 2 字节 | 0 | 1 字节 |
+| EB16YT | `0x1020` | 0 | 2 字节 | 4 字节 |
+| EB16YTP | `0x1120` | 0 | 2 字节 | 4 字节 |
+| EB8X8YT | `0x1011` | 1 字节 | 1 字节 | 3 字节 |
+| EB8X8YTP | `0x1111` | 1 字节 | 1 字节 | 3 字节 |
+| EB8YT | `0x1010` | 0 | 1 字节 | 2 字节 |
+| EB8YR | `0x1210` | 0 | 1 字节 | 2 字节 |
+| EB4A4D | `0x2044` | 8 字节 | 8 字节 | 44 字节 |
 
-### 核心硬件
-- GD32F303系列微控制器（如GD32F303CCT6）
-- CAN收发器（如TJA1050）
-- 电源电路（5V/3.3V）
-- 扩展模块接口电路
+`EB4T` 目前只有类型枚举，没有模块接口实现，不应作为可用模块选择。
 
-### 引脚分配
-- **CAN通信**: PA11 (CAN_RX), PA12 (CAN_TX)
-- **电源控制**: PC13 (后级电源控制)
-- **LED指示**: 用户可配置
-- **模块特定引脚**: 参考各模块实现文档
+## 目录结构
 
-## 软件架构
-
-### 项目结构
-```
+```text
 EB_Module/
-├── Drivers/                    # 硬件驱动层
-│   ├── gd32f30x_bsp/          # 板级支持包
-│   ├── gd32f30x_standard_peripheral/ # GD32标准外设库
-│   └── Module_joint/          # 模块联合驱动
-├── Middlewares/               # 中间件层
-├── Projects/                  # 工程文件
-│   └── MDK-ARM/               # Keil MDK工程
-├── User/                      # 用户应用层
-│   ├── main.c                 # 主程序
-│   ├── gd32f30x_it.c          # 中断服务程序
-│   └── gd32f30x_libopt.h      # 库选项配置
-├── EIDE/                      # EIDE工程配置
-├── ADC_INITIALIZATION_GUIDE.md # ADC初始化指南
-├── PLC_EXTENSION_MODULE_README.md # PLC扩展模块文档
-└── README.md                  # 本项目说明
+├── Drivers/
+│   ├── CMSIS/                         # GD32F50x CMSIS、启动文件和系统时钟
+│   ├── GD32F50x_standard_peripheral/  # GD32F50x 标准外设库
+│   ├── gd32f30x_bsp/                  # CCBus、定时器、LED 等 BSP（历史目录名）
+│   └── Module_joint/                  # 模块统一接口及各模块实现
+├── Middlewares/
+├── Projects/
+│   └── MDK-ARM/
+│       └── 20251219_EB.uvprojx        # Keil 工程
+├── User/
+│   ├── main.c                         # 程序入口和模块选择
+│   ├── gd32f50x_it.c                  # 中断处理
+│   └── gd32f50x_libopt.h              # 标准外设库配置
+└── README.md
 ```
 
-### 核心模块
-1. **CCBus协议处理** (`bsp_gd32f303xx_ccbus.c/h`)
-   - 完整的CAN通信协议实现
-   - 状态机管理（Init/Config/Stop/Run）
-   - 指令解析与响应
+## 构建与下载
 
-2. **模块接口** (`bsp_gd32f303xx_module.c/h`)
-   - 统一的模块接口定义
-   - 模块初始化与管理
-   - 参数配置处理
+### 环境
 
-3. **具体模块实现**
-   - `bsp_gd32f303xx_eb16x.c` - EB16X模块实现
-   - `bsp_gd32f303xx_inputX.c/h` - 输入模块实现
-   - `bsp_gd32f303xx_output.c/h` - 输出模块实现
-   - `bsp_gd32f303xx_eb4a4d.c` - EB4A4D模拟模块实现
+- Keil MDK-ARM
+- GigaDevice GD32F50x Device Family Pack
+- J-Link 或其他支持 GD32F502 的调试器
 
-## 通信协议
+### 选择模块
 
-### CAN总线配置
-- **波特率**: 1Mbps
-- **帧格式**: 标准帧（11位标识符）
-- **采样点**: 87.5%
-- **过滤器**: 接收所有消息
+在 `User/main.c` 中只保留一个 `MODULE_TYPE` 定义。例如：
 
-### 报文格式
-```
-标识符格式 (11位):
-- Bit10~9: 预留 (0)
-- Bit8~4: 站号 (0为广播地址)
-- Bit3~0: 指令功能
-```
-
-### 支持的指令
-1. **设置从站通讯参数** (Cob-ID: xx0)
-   - 0x00: 复位
-   - 0x01: 设置站号 (1-16)
-   - 0x02: 开启/关闭电源
-   - 0x03: 设定数据发送周期 (10-100, 单位0.1ms)
-
-2. **读取从站信息** (Cob-ID: xx1)
-   - 0x00: 读取Module-ID和版本号
-
-3. **设置从站状态** (Cob-ID: xx2)
-   - 0x00: Init状态
-   - 0x01: Config状态
-   - 0x02: Stop状态
-   - 0x03: Run状态
-
-4. **配置从站应用参数** (Cob-ID: xx3)
-   - 分帧传输，每帧最多7字节参数数据
-
-5. **给定从站I/O输出数据** (Cob-ID: xx4)
-   - 8字节输出数据
-
-6. **从站发送I/O输入数据** (Cob-ID: xxC)
-   - 从站在Stop/Run状态下周期性发送
-
-## 快速开始
-
-### 1. 环境准备
-- **开发工具**: Keil MDK-ARM 或 EIDE
-- **编译工具链**: ARM GCC
-- **调试器**: J-Link、ST-Link等
-- **CAN分析仪**: 用于通信测试
-
-### 2. 项目配置
-在主程序 (`User/main.c`) 中选择要使用的模块：
 ```c
-/* 取消注释以下一行来选择要使用的模块 */
-// #define MODULE_TYPE MODULE_TYPE_EB16X     /* EB16X模块 - 16输入 */
-// #define MODULE_TYPE MODULE_TYPE_EB16YT    /* EB16YT模块 - 16输出 */
-// #define MODULE_TYPE MODULE_TYPE_EB8X8YT   /* EB8X8YT模块 - 8输入8输出 */
-// #define MODULE_TYPE MODULE_TYPE_EB8YT     /* EB8YT模块 - 8输出 */
-#define MODULE_TYPE MODULE_TYPE_EB4A4D    /* EB4A4D模块 - 4模拟输入4模拟输出 */
-
-/* 默认使用EB16X模块 */
-#ifndef MODULE_TYPE
-#define MODULE_TYPE MODULE_TYPE_EB16X
-#endif
+#define MODULE_TYPE MODULE_TYPE_EB4A4D
 ```
 
-### 3. 编译与下载
-```bash
-# 使用EIDE编译
-cd EIDE
-eide build
+可选值见 `Drivers/Module_joint/bsp_gd32f303xx_module.h`。如果未定义，
+固件默认使用 `MODULE_TYPE_EB16X`。
 
-# 或使用Keil MDK-ARM打开 Projects/MDK-ARM/ 下的工程文件
+### 编译
+
+1. 使用 Keil 打开 `Projects/MDK-ARM/20251219_EB.uvprojx`。
+2. 确认目标器件为 `GD32F502CC`。
+3. 编译工程并通过调试器下载到目标板。
+
+仓库当前未提供命令行构建脚本，也没有 EIDE 工程配置。
+
+## CCBus 通信
+
+### CAN 配置
+
+- 控制器：`CAN0`
+- 引脚：PA11/CAN_RX、PA12/CAN_TX，复用功能 `GPIO_AF_1`
+- 帧类型：经典 CAN 标准数据帧
+- 波特率：1 Mbit/s
+- 采样点：87.5%
+- 接收过滤器：当前接收全部报文
+
+### COB-ID
+
+11 位标准标识符当前使用低 8 位：
+
+```text
+Bit10..8  保留，固定为 0
+Bit7..4   指令码
+Bit3..0   站号
 ```
 
-### 4. 硬件连接
-1. 连接CAN总线到主站设备
-2. 连接电源（5V/3.3V）
-3. 连接I/O线路到扩展模块
-4. 确保CAN总线终端电阻正确配置（120Ω）
+站号 0 为广播地址。由于 COB-ID 只分配了 4 位站号，实际从站地址应使用
+`1..15`。
 
-### 5. 配置流程
-主站需要按以下顺序配置从站：
-1. 发送"设置站号"指令，分配唯一站号 (1-16)
-2. 发送"读取从站信息"指令，验证模块类型
-3. 发送"开启电源"指令，开启后级电源
-4. 发送"配置应用参数"指令，配置模块参数
-5. 发送"设置从站状态"指令，进入Config状态
-6. 从Config状态进入Stop或Run状态
+### 指令码
 
-## 模块详细说明
+| 指令码 | 方向 | 功能 |
+| ---: | --- | --- |
+| `0x0` | 主站 -> 从站 | 设置通信参数 |
+| `0x1` | 主站 -> 从站 | 读取从站信息 |
+| `0x2` | 主站 -> 从站 | 设置从站状态 |
+| `0x3` | 主站 -> 从站 | 配置应用参数 |
+| `0x4` | 主站 -> 从站 | 写入 I/O 输出数据 |
+| `0x8` | 从站 -> 主站 | 回复通信参数设置 |
+| `0x9` | 从站 -> 主站 | 回复从站信息 |
+| `0xA` | 从站 -> 主站 | 回复当前状态 |
+| `0xB` | 从站 -> 主站 | 回复应用参数配置 |
+| `0xC` | 从站 -> 主站 | 周期发送 I/O 输入数据 |
 
-### EB16X模块 (16通道数字输入)
-- **Module-ID**: 0x0100
-- **版本号**: 1.0
-- **输入数据长度**: 2字节
-- **应用参数**: 1个（输入滤波时间）
+应用参数采用分帧传输：`data[0]` 为帧序号，`data[1..6]` 每帧最多携带
+6 字节参数。最后一帧是否完成按当前模块的实际参数总长度判断。
 
-### EB16YT模块 (16通道数字输出)
-- **Module-ID**: 0x0101
-- **版本号**: 1.0
-- **输出数据长度**: 2字节
-- **应用参数**: 4个（停止时输出设置和设定值）
+## EB4A4D
 
-### EB8X8YT模块 (8输入8输出)
-- **Module-ID**: 0x0103
-- **版本号**: 1.0
-- **输入数据长度**: 1字节
-- **输出数据长度**: 1字节
-- **应用参数**: 3个（输入滤波时间、停止时输出设置和设定值）
+EB4A4D 提供 4 路模拟输入和 4 路模拟输出。输入与输出过程数据均为 8 字节，
+每通道占 2 字节。
 
-### EB8YT模块 (8通道数字输出)
-- **Module-ID**: 0x0105
-- **版本号**: 1.0
-- **输出数据长度**: 1字节
-- **应用参数**: 2个（停止时输出设置和设定值）
+### 工作模式
 
-### EB4A4D模块 (4模拟输入4模拟输出) - **高级特性**
-- **Module-ID**: 0x0200
-- **版本号**: 1.0
-- **输入数据长度**: 8字节（4通道×2字节）
-- **输出数据长度**: 8字节（4通道×2字节）
-- **应用参数**: 38个（详细配置见下文）
+AD 模式：
 
-#### EB4A4D模拟模块特性
-1. **ADC配置**:
-   - 12位分辨率，扫描模式，连续转换
-   - DMA传输，239.5采样周期
-   - 64点移动平均滤波，可配置滤波时间(1-50ms)
+| 值 | 模式 |
+| ---: | --- |
+| 0 | 4~20 mA |
+| 1 | 0~20 mA |
+| 2 | 0~10 V |
+| 3 | 0~5 V |
+| 4 | 1~5 V |
 
-2. **工作模式**:
-   - **AD模式**: 0:4~20mA, 1:0~20mA, 2:0~10V, 3:0~5V, 4:1~5V
-   - **DA模式**: 0:0~10V, 1:0~5V, 2:1~5V, 3:0~20mA, 4:4~20mA
+DA 模式：
 
-3. **开路检查功能**:
-   - 检测DA电流输出通道是否接入负载
-   - 使用PA4-PA7引脚检测开路电压
-   - 阈值可配置（默认2V，约2400 ADC值）
+| 值 | 模式 |
+| ---: | --- |
+| 0 | 0~10 V |
+| 1 | 0~5 V |
+| 2 | 1~5 V |
+| 3 | 0~20 mA |
+| 4 | 4~20 mA |
 
-4. **应用参数详解**:
-   - AD/DA通道使能控制
-   - 工作模式选择
-   - 上下限值配置（100-30000）
-   - 偏移数值修正（-128~127）
-   - 采样滤波时间（1-50ms）
-   - 停止时输出行为配置
+### 应用参数
 
-## 开发指南
+多字节参数采用小端序。当前参数总长为 44 字节：
 
-### 添加新模块类型
-要添加新的扩展模块，请按照以下步骤：
+| 字节位置 | 参数 | 说明 |
+| --- | --- | --- |
+| byte0 | AD 通道使能 | bit0~bit3 对应 AD0~AD3 |
+| byte1 | 保留 | 默认值 0，当前固件忽略 |
+| byte2~byte5 | AD0~AD3 工作模式 | 取值 0~4 |
+| byte6~byte13 | AD0~AD3 检测上限 | 每通道 2 字节，范围 100~30000 |
+| byte14~byte17 | AD0~AD3 偏移修正 | 每通道 1 字节，有符号值 -128~127 |
+| byte18~byte21 | AD0~AD3 滤波时间 | 每通道 1 字节，范围 1~50 ms |
+| byte22~byte25 | DA0~DA3 工作模式 | 取值 0~4 |
+| byte26~byte33 | DA0~DA3 输出上限 | 每通道 2 字节，范围 100~30000 |
+| byte34 | DA 通道使能 | bit0~bit3 对应 DA0~DA3 |
+| byte35 | STOP 状态输出配置 | bit0~bit3 对应 DA0~DA3 |
+| byte36~byte43 | STOP 状态设定值 | 每通道 2 字节，不得超过对应输出上限 |
 
-1. **定义模块类型** (`bsp_gd32f303xx_module.h`)
-```c
-typedef enum {
-    MODULE_TYPE_EB16X = 0x0100,
-    MODULE_TYPE_EB16YT = 0x0101,
-    MODULE_TYPE_EB8X8YT = 0x0103,
-    MODULE_TYPE_EB8YT = 0x0105,
-    MODULE_TYPE_EB4A4D = 0x0200,
-    MODULE_TYPE_NEW_MODULE = 0x0300, // 新模块ID
-} module_type_t;
-```
+### 实现说明
 
-2. **创建模块接口函数**
-```c
-// 在新模块实现文件中
-const module_interface_t *new_module_get_interface(void)
-{
-    static const module_interface_t interface = {
-        .module_id = 0x0300,
-        .version = 1.0,
-        .init = new_module_init,
-        .process_parameters = new_module_process_parameters,
-        .get_input_data = new_module_get_input_data,
-        .set_output_data = new_module_set_output_data,
-        .get_input_data_length = new_module_get_input_data_length,
-        .get_output_data_length = new_module_get_output_data_length,
-        .stop = new_module_stop,
-    };
-    return &interface;
-}
-```
+- ADC 固定扫描 AD0~AD3、DA0_IN~DA3_IN 和 VREFINT，共 9 个通道。
+- ADC 数据通过 DMA/DMAMUX 循环搬运。
+- VREFINT 用于动态计算 VDDA，修正 AD 映射和 DA 输出。
+- AD 软件滤波使用 EMA，并在通道首次使能时直接初始化滤波状态。
+- DA 电流输出支持开路检测，当前判定阈值为 1.6 V。
+- DA 通道禁用、进入 INIT 或通信超时时会清零 PWM，进入安全输出状态。
 
-3. **在模块初始化函数中添加支持**
-```c
-// 在module_init()函数中添加
-switch (module_type) {
-    case MODULE_TYPE_NEW_MODULE:
-        current_module_interface = new_module_get_interface();
-        break;
-    // ... 其他模块
-}
-```
+## 运行流程
 
-4. **实现模块具体功能**
-   - 硬件初始化
-   - 参数处理
-   - 输入数据读取
-   - 输出数据写入
+典型主站配置顺序：
 
-### 调试与测试
+1. 设置站号、后级电源和输入发送周期。
+2. 读取 Module-ID 与固件版本。
+3. 发送当前模块的完整应用参数。
+4. 将从站从 `INIT` 切换到 `CONFIG`。
+5. 再切换到 `STOP` 或 `RUN`。
+6. 在 `RUN` 状态周期写入输出数据并接收输入数据。
 
-#### 硬件调试
-1. **LED指示**: 使用LED显示当前状态
-2. **串口调试**: 通过串口输出调试信息（需要额外实现）
-3. **CAN分析仪**: 使用CAN分析仪监控通信过程
+从站在 `STOP` 和 `RUN` 状态启用通信超时检测；超时后退回 `INIT`。
 
-#### 软件测试
-1. **单元测试**: 测试各模块功能
-2. **集成测试**: 测试完整通信流程
-3. **性能测试**: 测试响应时间和稳定性
+## 关键代码入口
 
-#### 常见问题排查
-1. **CAN通信失败**
-   - 检查波特率设置（应为1Mbps）
-   - 检查终端电阻（120Ω）
-   - 检查线路连接
+- `User/main.c`：模块选择和主循环
+- `Drivers/Module_joint/bsp_gd32f303xx_module.c`：模块接口分发
+- `Drivers/gd32f30x_bsp/bsp_gd32f303xx_ccbus.c`：CAN、协议和状态机
+- `Drivers/Module_joint/bsp_gd32f303xx_eb4a4d.c`：EB4A4D 的 ADC、DMA、PWM 和参数处理
 
-2. **状态转换异常**
-   - 检查指令序列是否正确
-   - 检查状态机逻辑
+## 已知限制
 
-3. **电源控制无效**
-   - 检查PC13引脚配置
-   - 检查硬件电路
-
-## 性能指标
-
-### 通信性能
-- **CAN波特率**: 1Mbps
-- **发送周期**: 可配置（默认5ms）
-- **超时检测**: 30ms通信超时，输出数据超时
-
-### EB4A4D模块性能
-- **ADC分辨率**: 12位（0-4095）
-- **ADC采样率**: 可配置，默认使用239.5采样周期
-- **滤波深度**: 64点移动平均
-- **响应时间**: 取决于滤波时间配置（1-50ms）
-- **输出分辨率**: 12位PWM（0-4095）
-- **开路检查精度**: 2V检测阈值，可配置灵敏度
-
-## 文档资源
-
-### 详细文档
-1. **[ADC初始化指南](ADC_INITIALIZATION_GUIDE.md)** - GD32F303 ADC模块详细配置方案
-2. **[PLC扩展模块文档](PLC_EXTENSION_MODULE_README.md)** - 完整的从站实现文档
-
-### 相关资源
-- **GD32F303数据手册**: 微控制器详细规格
-- **CAN 2.0协议规范**: 通信协议标准
-- **CCBus协议文档**: 自定义通信协议说明
-
-## 许可证
-
-本项目采用开源许可证（具体许可证请参考LICENSE文件）。
-
-## 贡献指南
-
-欢迎贡献代码和提出建议！请遵循以下步骤：
-
-1. Fork本仓库
-2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启Pull Request
-
-## 联系方式
-
-如有问题或建议，请通过以下方式联系：
-- **GitHub Issues**: [项目Issues页面](https://github.com/Bai-WL/EB_Module/issues)
-- **Email**: [提供联系邮箱]
-
-## 版本历史
-
-- **v1.0** (初始版本): 实现基本状态机和通信协议，支持多种扩展模块
-- **后续更新**: 添加新模块支持，优化性能，修复已知问题
-
----
-*最后更新: 2026年4月*
+- 当前没有自动化单元测试或硬件在环测试。
+- EB4A4D 的模拟量精度与开路检测仍需在目标板上按电压、电流测试点校准验证。
+- 仓库未提供 `LICENSE` 文件，不应在补充许可证前对外声明具体开源许可。
